@@ -24,7 +24,7 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 - Các điểm cần biết:
   - `LEVELS`: thông số 4 mức Dễ, Vừa, Khó, Cao thủ (`time`, `maxDepth`, `noise`, `vary`, `varyPly`). `vary` dùng ở mức Khó và Cao thủ để mấy nước đầu ván mỗi ván một kiểu.
   - `cfg` + `saveCfg()`: cài đặt người chơi, lưu ở `localStorage` key `ctu-cfg`. Âm thanh lưu riêng ở key `ctu-sound`.
-  - `const BOOK=/*BOOK*/{...}/*ENDBOOK*/, BOOK_GAMES=/*BOOKN*/957/*ENDBOOKN*/`: sổ khai cuộc. Giữ nguyên các dấu `/*BOOK*/`, `/*ENDBOOK*/`, `/*BOOKN*/`, `/*ENDBOOKN*/` vì script tạo sổ dựa vào đó để thay nội dung. Khoá của sổ là `fnv(encodeBoard(S).join(',') + turn)`. Hiện sổ chỉ hiện ở tab "Sổ khai cuộc" cho người chơi coi, engine không dùng sổ để chọn nước.
+  - `const BOOK=/*BOOK*/{...}/*ENDBOOK*/, BOOK_GAMES=/*BOOKN*/957/*ENDBOOKN*/`: sổ khai cuộc. Giữ nguyên các dấu `/*BOOK*/`, `/*ENDBOOK*/`, `/*BOOKN*/`, `/*ENDBOOKN*/` vì script tạo sổ dựa vào đó để thay nội dung. Khoá của sổ là `fnv(encodeBoard(S).join(',') + turn)`. Máy dùng sổ để đi mấy nước đầu ở mức Khó và Cao thủ.
   - `toFen()` / `fromFen()`: FEN kiểu cờ tướng, quân úp ghi là `X` (Đỏ) hoặc `x` (Đen).
 - Engine: alpha-beta đào sâu dần, null-move pruning, bảng chuyển vị. Quân úp tính theo xác suất trên những quân còn lại (`pool`, `hv`). Phát hiện lặp thế cờ khớp với luật chiếu dai. Chế độ phân tích gọi engine với `analyze:true, multi:3`.
 
@@ -40,13 +40,10 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 
 ## Sổ khai cuộc
 
-- Sổ hiện tại tạo từ 957 ván engine tự đánh với nhau. Mỗi ván chỉ ghi 10 nước đầu.
-- Mỗi mục trong sổ có dạng `[nước, số ván, thắng, hoà, thua]`, tính cho bên đang đi.
-- ⚠️ Script tự đánh (`selfplay.js`) và script tạo sổ (`build.js`) **chưa có trong repo**, vì chúng được viết ở một phiên khác. Muốn làm lại hay làm dày thêm sổ thì viết lại hai script, rồi bỏ vào thư mục `tools/` cho lần sau. Cách làm cũ:
-  - Tách engine từ khối `engineSrc` ra thành module Node.
-  - Cho tự đánh theo thời gian: `node selfplay.js eng.js out.jsonl <số giây>`. Chạy mỗi nhân CPU một tiến trình, nước đầu ván nghĩ khoảng 0,6 giây, phần sau 0,08 giây. Ván nào một bên hơn rõ thì xử luôn cho nhanh.
-  - Gom file `.jsonl` lại rồi thay nội dung giữa các dấu `/*BOOK*/`.
-  - Chạy lâu thì in tiến độ đều đặn, và đẩy những tính năng đã xong lên trước, đừng để việc tạo sổ chặn mấy việc khác.
+- Sổ là kết quả engine phân tích sâu 115 thế cờ đầu ván (thế khởi đầu, nước đầu của Đỏ, nước trả lời của Đen, nhân với các kiểu lật quân), cộng bản đối xứng trái phải. Không còn dùng thống kê ván tự đánh vì ván tự đánh nhanh đi lung tung, sổ ra kém.
+- Mỗi mục có dạng `[nước, điểm]`, điểm tính cho bên đang đi (1 Tốt = 10). `BOOK_GAMES` giờ là số thế cờ đã phân tích.
+- Ở mức Khó và Cao thủ, máy đi theo sổ (`bookMove`), bốc ngẫu nhiên trong các nước lệch không quá `LEVELS[x].book` điểm. Kiểu lật Tự chọn thì không dùng sổ.
+- Script nằm trong `tools/`, cách chạy xem `tools/README.md`.
 
 ## Quy trình làm việc
 
