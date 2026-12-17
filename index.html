@@ -177,6 +177,9 @@ svg.lap{stroke:none} .lapBody{fill:#3a3f3c} .lapScr.b{fill:#0d0f0e} .lapScr.r{fi
 .navbar .ico{padding:8px 14px}
 .navbar #undoBtn{margin-left:auto;display:flex;align-items:center;gap:6px}
 .turnChip{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
+.turnChip{cursor:pointer;font-weight:700}
+.turnChip:disabled{opacity:1;cursor:default}
+.turnChip .swap{width:16px;height:16px;color:var(--muted);stroke-width:2.2}
 .turnChip i{width:12px;height:12px;border-radius:50%;display:inline-block}
 .turnChip i.r{background:var(--red)} .turnChip i.b{background:var(--blk);box-shadow:0 0 0 1.5px var(--muted)}
 .review{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;box-shadow:0 6px 18px rgba(0,0,0,.2);font-size:13.5px;font-weight:600}
@@ -311,7 +314,7 @@ body.desk{overflow:hidden}
       <div class="navbar" id="navbar">
         <button type="button" id="navPrev" class="ico" title="Xem nước trước"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M15 5l-7 7 7 7"/></svg></button>
         <button type="button" id="navNext" class="ico" title="Xem nước sau"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M9 5l7 7-7 7"/></svg></button>
-        <span class="turnChip" id="turnChip"></span>
+        <button type="button" class="turnChip" id="turnChip" title="Bấm để đổi bên đi"></button>
         <button type="button" id="undoBtn" title="Đi lại"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M9 13L4 8l5-5"/><path d="M4 8h10a6 6 0 0 1 0 12h-4"/></svg><span>Đi lại</span></button>
       </div>
       <div class="setupBar" id="setupBar" hidden>
@@ -929,6 +932,17 @@ function maybeAI(force){
   reqId++; const id=reqId;
   setTimeout(()=>{if(id===reqId)w.postMessage({id,...req,...L});},cfg.ai==='both'&&!force?500:250);
 }
+// Hand the move to the other side on the board as it stands (to let the computer start, or after setting up).
+function switchTurn(){
+  if(SU.on){SU.turn=opp(SU.turn); $('suTurn').value=SU.turn; render(true); return;}
+  if(view!=null||G.over)return;
+  if(kingAt(G.B,G.turn)>=0&&inCheck(G.B,G.turn)){flash(`${SIDE[G.turn]} đang bị chiếu, không đổi lượt được.`); renderStatus(); return;}
+  if(pending!=null)closePicker(); if(thinking){killWorker(); reqId++;}
+  G.hist.push(snap()); const col=G.turn;
+  G.log.push({col,txt:'nhường lượt',rev:null,cap:null,pass:true}); G.turn=opp(col); G.warn='';
+  G.pos=[posEntry()]; checkOver(); sel=-1; selMoves=[]; render(true); maybeAI();
+}
+$('turnChip').onclick=switchTurn;
 function undo(){
   overHidden=false; view=null;
   if(pending!=null)closePicker();
@@ -1020,9 +1034,11 @@ function renderStatus(){
   $('navPrev').disabled=SU.on||(view==null?!G.hist.length:view===0);
   $('navNext').disabled=SU.on||view==null;
   const tc=$('turnChip');
-  if(SU.on)tc.innerHTML='Đang sắp quân';
+  const SWP='<svg class="swap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
+  if(SU.on)tc.innerHTML=`<i class="${SU.turn}"></i> Sắp quân · ${SIDE[SU.turn]} đi`+SWP;
   else if(V.over)tc.innerHTML=!V.over.winner?'Hoà':`<i class="${V.over.winner}"></i> ${SIDE[V.over.winner]} thắng`;
-  else tc.innerHTML=`<span class="chip ${V.turn} tk">${HAN[V.turn].k}</span><i class="${V.turn}"></i> ${SIDE[V.turn]} đi`+(live&&thinking?' · máy đang nghĩ…':'');
+  else tc.innerHTML=`<span class="chip ${V.turn} tk">${HAN[V.turn].k}</span><i class="${V.turn}"></i> ${SIDE[V.turn]} đi`+(live&&thinking?' · máy đang nghĩ…':'')+(live&&!V.over?SWP:'');
+  tc.disabled=!SU.on&&(!live||!!V.over);
   const rv=$('review'); rv.hidden=live||SU.on;
   if(!live)$('reviewTxt').textContent=`Đang xem lại: sau nước thứ ${V.log.length} / ${G.log.length}`;
   $('tbAiR').setAttribute('aria-pressed',aiPlays('r')); $('tbAiB').setAttribute('aria-pressed',aiPlays('b'));

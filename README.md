@@ -9,6 +9,7 @@ Cờ tướng úp chơi ngay trên trình duyệt, chỉ một file `index.html`
 - Khai cuộc mỗi ván một kiểu, máy không đi lặp một nước
 - Phân tích: máy tính 3 nước hay nhất cho thế cờ đang hiện, có điểm và các nước dự tính, mũi tên trên bàn
 - Máy đi giùm một nước khi bạn bí
+- Bấm vào chỗ "Đỏ đi / Đen đi" để đổi bên tới lượt, ví dụ cho máy đi trước. Bấm Đi lại là về như cũ
 - Sổ khai cuộc do máy phân tích sâu các thế cờ đầu ván; mức Khó và Cao thủ đi theo sổ
 - Sắp quân: tự bày thế cờ rồi đánh tiếp hoặc phân tích
 - Quét bàn cờ: trên máy tính bấm nút là chụp màn hình rồi kéo khung quanh bàn cờ, trên điện thoại thì mở camera canh bàn cờ vào khung rồi chụp. Vẫn chọn ảnh có sẵn hoặc dán ảnh (Ctrl+V) được. Máy nhận ra quân úp, quân ngửa rồi đưa vào Sắp quân để sửa lại cho đúng. Chỗ nào bạn sửa thì máy nhớ kiểu chữ đó, lần sau quét ảnh cùng app sẽ nhận đúng hơn
