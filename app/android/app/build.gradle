@@ -13,7 +13,9 @@ def ks = rootProject.file('release.keystore')
 android {
     namespace 'vn.qvtek.cotuongup'
     compileSdk 34
-    if (System.getenv('ANDROID_NDK_LATEST_HOME')) ndkPath System.getenv('ANDROID_NDK_LATEST_HOME')
+    // use the newest NDK installed on the build machine (GitHub Actions), whatever its version
+    def ndkHome = System.getenv('ANDROID_NDK_LATEST_HOME')
+    if (ndkHome) { ndkPath ndkHome; ndkVersion new File(ndkHome).name }
 
     defaultConfig {
         applicationId 'vn.qvtek.cotuongup'
