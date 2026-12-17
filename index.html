@@ -141,7 +141,14 @@ details ul{padding-left:18px;margin:8px 0 0;display:grid;gap:4px;max-width:60ch}
 /* toolbar, nav, pool */
 button:has(>svg){display:inline-flex;align-items:center;justify-content:center;gap:6px}
 svg[viewBox="0 0 24 24"]{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.toolbar{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.toolbar{position:relative;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.shotPop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;gap:6px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.shotPop button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 12px;min-width:80px}
+.shotPop button span{font-size:12px;font-weight:600}
+#tbShot[aria-expanded="true"]{color:var(--accent)}
+.modal.scanCard{width:min(760px,96vw);max-height:96vh;overflow:auto}
+.scanBox{display:flex;justify-content:center;background:#111;border-radius:8px;overflow:hidden}
+#scanCv{display:block;touch-action:none;cursor:crosshair}
 .toolbar button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px}
 .toolbar button span{font-size:10.5px;font-weight:600;color:var(--muted);line-height:1.15;text-align:center;max-width:100%}
 .toolbar .lbl{font-family:var(--f-han);font-size:19px;line-height:22px;height:22px}
@@ -231,6 +238,9 @@ body.desk{overflow:hidden}
 .desk .toolbar button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .desk .toolbar button span{display:none}
 .desk .toolbar svg{width:30px;height:30px}
+.desk .shotPop svg{width:34px;height:34px}
+.desk .shotPop button{padding:10px 14px;border:1px solid var(--line);border-radius:10px}
+.desk .shotPop button span{display:block}
 .desk .toolbar .lbl{font-size:26px;line-height:30px;height:30px}
 .desk .tg[aria-pressed="true"],.desk #tbAn[aria-pressed="true"]{background:transparent;box-shadow:none;color:var(--accent)}
 .desk #tbAn[aria-pressed="true"]{color:var(--ok)}
@@ -280,6 +290,9 @@ body.desk{overflow:hidden}
         <button type="button" id="tbHint" title="Máy đi giùm một nước"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M13 2L5 13.5h6L10 22l9-11.5h-6z"/></svg><span>Đi giùm</span></button>
         <button type="button" id="tbFlip" title="Xoay bàn"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><span>Xoay bàn</span></button>
         <button type="button" id="tbLabel" title="Đổi chữ trên quân"><b class="lbl" id="lblIco">字</b><span>Chữ</span></button>
+        <button type="button" id="tbShot" title="Quét bàn cờ từ ảnh" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Quét</span></button>
+        <div class="shotPop" id="shotPop" hidden><button type="button" id="shotCam" title="Chụp bàn cờ bằng máy ảnh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Chụp ảnh</span></button><button type="button" id="shotFile" title="Chọn ảnh có sẵn, ảnh chụp màn hình app khác cũng được"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg><span>Chọn ảnh</span></button></div>
+        <input type="file" id="scanCam" accept="image/*" capture="environment" hidden><input type="file" id="scanFile" accept="image/*" hidden>
       </nav>
       <div class="players" id="players" aria-live="polite"></div>
       <div class="boardBox"><div class="toast" id="toast" hidden></div><div class="picker" id="over" hidden><div class="pickCard" role="dialog" aria-labelledby="overTitle"><h3 id="overTitle"></h3><p id="overSub"></p><div class="overBtns"><button class="primary" id="overNew">Ván mới</button><button id="overView">Xem bàn cờ</button></div></div></div><div class="picker" id="picker" hidden><div class="pickCard" role="dialog" aria-labelledby="pickTitle"><h3 id="pickTitle">Chọn quân để lật</h3><p id="pickSub"></p><div class="pickRow" id="pickRow"></div><button id="pickCancel">Huỷ nước này</button></div></div><svg id="board" viewBox="0 0 560 620" role="img" aria-label="Bàn cờ tướng úp">
@@ -365,6 +378,21 @@ body.desk{overflow:hidden}
       <div class="field"><label for="sound">Âm thanh</label><select id="sound"><option value="voice">Bật, có giọng đọc</option><option value="fx">Chỉ tiếng quân</option><option value="off">Tắt</option></select></div>
     </div>
     <button type="button" id="drawerClose">Đóng</button>
+  </div>
+</div>
+
+<div class="drawer modalWrap" id="scan" hidden>
+  <div class="drawerBg" id="scanBg"></div>
+  <div class="modal scanCard" role="dialog" aria-labelledby="scanTitle">
+    <h3 id="scanTitle">Quét bàn cờ</h3>
+    <p>Kéo 4 chấm vàng vào 4 góc bàn cờ (chỗ 4 con Xe đứng lúc đầu ván) cho lưới xanh khớp với các đường kẻ. Kéo ở giữa lưới để dời cả lưới.</p>
+    <div class="scanBox"><canvas id="scanCv"></canvas></div>
+    <div class="setupRow">
+      <label class="inline">Bên ở dưới <select id="scanBottom"><option value="auto">Tự nhận</option><option value="r">Đỏ</option><option value="b">Đen</option></select></label>
+      <label class="inline">Bên đi trước <select id="scanTurn"><option value="r">Đỏ</option><option value="b">Đen</option></select></label>
+      <button type="button" id="scanAuto">Dò lưới lại</button>
+    </div>
+    <div class="setupRow"><button type="button" id="scanCancel">Huỷ</button><button type="button" class="primary" id="scanOk">Nhận diện</button></div>
   </div>
 </div>
 
@@ -1272,6 +1300,175 @@ const toggleAI=col=>{if(SU.on)return; let r=aiPlays('r'),b=aiPlays('b'); if(col=
 $('tbAiR').onclick=()=>toggleAI('r'); $('tbAiB').onclick=()=>toggleAI('b');
 $('tbAn').onclick=()=>setAnalysis(!AN.on);
 $('tbHint').onclick=()=>{if(!thinking&&!G.over&&view==null&&!SU.on)maybeAI(true);};
+/* ---------- scan a board from a photo or a screenshot of another app ---------- */
+// The grid is found from the lines on the board (the player can drag the 4 corners to fix it), then every
+// intersection is sampled: empty or not, red or black, face-down (looks like the side's other backs) or face-up
+// (the character is matched against characters drawn in the fonts this device has). The result opens in setup.
+const SC={src:null,W:0,H:0,D:null,P:null,k:1,dpr:1,drag:null};
+function quadMap(p){ // unit square -> quad p[0..3] = top-left, top-right, bottom-right, bottom-left
+  const [x0,y0]=p[0],[x1,y1]=p[1],[x2,y2]=p[2],[x3,y3]=p[3];
+  const dx1=x1-x2,dx2=x3-x2,dy1=y1-y2,dy2=y3-y2,sx=x0-x1+x2-x3,sy=y0-y1+y2-y3;
+  let g=0,h=0; if(Math.abs(sx)>1e-9||Math.abs(sy)>1e-9){const d=dx1*dy2-dx2*dy1; g=(sx*dy2-dx2*sy)/d; h=(dx1*sy-sx*dy1)/d;}
+  const a=x1-x0+g*x1,b=x3-x0+h*x3,d=y1-y0+g*y1,e=y3-y0+h*y3;
+  return (u,v)=>{const w=g*u+h*v+1; return [(a*u+b*v+x0)/w,(d*u+e*v+y0)/w];};
+}
+function openScan(file){
+  closeShot(); if(!file||!/^image\//.test(file.type||'image/'))return;
+  const url=URL.createObjectURL(file), img=new Image();
+  img.onload=()=>{URL.revokeObjectURL(url);
+    const m=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)), W=Math.max(1,Math.round(img.naturalWidth*m)), H=Math.max(1,Math.round(img.naturalHeight*m));
+    const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(img,0,0,W,H);
+    Object.assign(SC,{src:c,W,H,D:x.getImageData(0,0,W,H).data}); SC.P=autoGrid();
+    $('scan').hidden=false; scanSize(); scanDraw();};
+  img.onerror=()=>{URL.revokeObjectURL(url); flash('Không mở được ảnh này'); renderStatus();};
+  img.src=url;
+}
+function autoGrid(){
+  const {W,H,D}=SC, L=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++)L[i]=.3*D[i*4]+.59*D[i*4+1]+.11*D[i*4+2];
+  const d=Math.max(2,Math.round(Math.min(W,H)/300));
+  // line response: a pixel darker than both neighbours d pixels away, across the line
+  const prof=(horiz,bx)=>{const n=horiz?H:W, p=new Float32Array(n);
+    for(let y=Math.max(d,bx[2]);y<Math.min(H-d,bx[3]);y++)for(let x=Math.max(d,bx[0]);x<Math.min(W-d,bx[1]);x++){
+      const i=y*W+x, a=horiz?L[i-d*W]:L[i-d], b=horiz?L[i+d*W]:L[i+d], r=Math.min(a,b)-L[i]-10; if(r>0)p[horiz?y:x]+=Math.min(r,60);}
+    const q=new Float32Array(n); for(let i=0;i<n;i++)q[i]=Math.sqrt(Math.max(p[i],p[i-1]||0,p[i+1]||0)); return q;}; // sqrt: a thick frame must not outvote the grid
+  const fit=(q,n,s)=>{let best=-1,bo=0; for(let o=0;o+s*(n-1)<q.length-1;o++){let t=0; for(let k=0;k<n;k++)t+=q[Math.round(o+k*s)]; if(t>best){best=t;bo=o;}} return [best,bo];};
+  let bx=[0,W,0,H], res=null, lim=Math.min(W/8.2,H/9.2), lo=lim*.3, hi=lim;
+  for(let it=0;it<2;it++){
+    const ry=prof(true,bx), cx=prof(false,bx); let best=-1;
+    for(let s=lo;s<=hi;s+=.5){const [a,oy]=fit(ry,10,s);
+      for(const f of[.95,1,1.05]){const t=s*f; if(t*8>=W-2)continue; const [b,ox]=fit(cx,9,t), sc=(a+b)/Math.sqrt(t); if(sc>best){best=sc; res={ox,oy,s,t};}}}
+    if(!res)break; bx=[res.ox-res.t,res.ox+9*res.t,res.oy-res.s,res.oy+10*res.s].map(Math.round); lo=res.s*.9; hi=res.s*1.1;
+  }
+  if(!res){const s=lim*.9,ox=(W-8*s)/2,oy=(H-9*s)/2; res={ox,oy,s,t:s};}
+  const {ox,oy,s,t}=res; return [[ox,oy],[ox+8*t,oy],[ox+8*t,oy+9*s],[ox,oy+9*s]];
+}
+function scanSize(){
+  const cv=$('scanCv'), maxW=cv.parentElement.clientWidth||320, maxH=Math.min(innerHeight*.6,720), k=Math.min(maxW/SC.W,maxH/SC.H,2);
+  const w=Math.round(SC.W*k), h=Math.round(SC.H*k), dpr=devicePixelRatio||1;
+  cv.style.width=w+'px'; cv.style.height=h+'px'; cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); SC.k=k; SC.dpr=dpr;
+}
+function scanDraw(){
+  const cv=$('scanCv'), x=cv.getContext('2d'), k=SC.k*SC.dpr, M=quadMap(SC.P), line=(a,b)=>{x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke();};
+  x.setTransform(1,0,0,1,0,0); x.drawImage(SC.src,0,0,cv.width,cv.height); x.setTransform(k,0,0,k,0,0);
+  x.lineWidth=2.5/SC.k; x.strokeStyle='rgba(20,190,110,.95)';
+  for(let r=0;r<10;r++)line(M(0,r/9),M(1,r/9));
+  for(let c=0;c<9;c++)line(M(c/8,0),M(c/8,1));
+  x.lineWidth=2/SC.k;
+  SC.P.forEach(p=>{x.beginPath(); x.arc(p[0],p[1],12/SC.k,0,7); x.fillStyle='rgba(240,180,30,.55)'; x.fill(); x.strokeStyle='#000'; x.stroke();
+    x.beginPath(); x.arc(p[0],p[1],2.5/SC.k,0,7); x.fillStyle='#000'; x.fill();});
+}
+function scanPt(e){const b=$('scanCv').getBoundingClientRect(); return [(e.clientX-b.left)/SC.k,(e.clientY-b.top)/SC.k];}
+function inQuad(p,q){let s=0; for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4], cr=(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]); if(cr<0)s--; else s++;} return Math.abs(s)===4;}
+$('scanCv').addEventListener('pointerdown',e=>{
+  const p=scanPt(e); let bi=-1,bd=34/SC.k;
+  SC.P.forEach((q,i)=>{const dd=Math.hypot(q[0]-p[0],q[1]-p[1]); if(dd<bd){bd=dd; bi=i;}});
+  if(bi<0&&!inQuad(p,SC.P))return;
+  SC.drag={i:bi,p,P:SC.P.map(q=>q.slice())}; $('scanCv').setPointerCapture(e.pointerId); e.preventDefault();
+});
+$('scanCv').addEventListener('pointermove',e=>{
+  const g=SC.drag; if(!g)return; const p=scanPt(e), dx=p[0]-g.p[0], dy=p[1]-g.p[1];
+  SC.P=g.P.map((q,i)=>g.i<0||g.i===i?[q[0]+dx,q[1]+dy]:q); scanDraw();
+});
+for(const ev of['pointerup','pointercancel'])$('scanCv').addEventListener(ev,()=>{SC.drag=null;});
+
+const TCH={k:'帥帅將将',a:'仕士',e:'相象',h:'傌馬马',r:'俥車车',c:'炮砲包',p:'兵卒'};
+let TPL=null;
+function normMask(m,n){ // binary n*n mask -> 20*20, cropped to the ink (trimmed 2%) and centred
+  const xs=[],ys=[]; for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(m[y*n+x]){xs.push(x); ys.push(y);}
+  if(xs.length<6)return null; xs.sort((a,b)=>a-b); ys.sort((a,b)=>a-b);
+  const q=a=>[a[Math.floor(a.length*.02)],a[Math.ceil(a.length*.98)-1]], [x0,x1]=q(xs), [y0,y1]=q(ys);
+  const sz=Math.max(x1-x0,y1-y0)+1, cx=(x0+x1+1)/2, cy=(y0+y1+1)/2, N=20, out=new Float32Array(N*N);
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){let s=0;
+    for(let b=0;b<3;b++)for(let a=0;a<3;a++){const X=Math.floor(cx-sz/2+(i+(a+.5)/3)*sz/N), Y=Math.floor(cy-sz/2+(j+(b+.5)/3)*sz/N); if(X>=0&&Y>=0&&X<n&&Y<n&&m[Y*n+X])s++;}
+    out[j*N+i]=s/9;}
+  return out;
+}
+function corr(a,b){let n=a.length,sa=0,sb=0,saa=0,sbb=0,sab=0; for(let i=0;i<n;i++){sa+=a[i];sb+=b[i];saa+=a[i]*a[i];sbb+=b[i]*b[i];sab+=a[i]*b[i];}
+  const v=(saa-sa*sa/n)*(sbb-sb*sb/n); return v>0?(sab-sa*sb/n)/Math.sqrt(v):0;}
+function rot90(v){const N=20,o=new Float32Array(N*N); for(let y=0;y<N;y++)for(let x=0;x<N;x++)o[x*N+(N-1-y)]=v[y*N+x]; return o;}
+function makeTpl(){
+  TPL=[]; const seen=new Set(), n=64, cv=document.createElement('canvas'); cv.width=cv.height=n; const x=cv.getContext('2d',{willReadFrequently:true});
+  for(const f of['"Noto Serif TC"','KaiTi','STKaiti','"Kaiti SC"','SimSun','"Songti SC"','SimHei','"Microsoft YaHei"','"PingFang SC"','"Noto Sans CJK SC"','"Noto Serif CJK SC"','serif','sans-serif'])
+    for(const w of[900,400])for(const [t,chs] of Object.entries(TCH))for(const ch of chs){
+      x.fillStyle='#fff'; x.fillRect(0,0,n,n); x.fillStyle='#000'; x.font=`${w} 48px ${f}`; x.textAlign='center'; x.textBaseline='middle'; x.fillText(ch,n/2,n/2+2);
+      const d=x.getImageData(0,0,n,n).data, m=new Uint8Array(n*n); for(let i=0;i<n*n;i++)m[i]=d[i*4]<128;
+      const v=normMask(m,n); if(!v)continue; const key=Array.from(v,z=>z>.5?1:0).join(''); if(seen.has(key))continue; seen.add(key); TPL.push({t,v});}
+}
+function scanRecognize(bottom){
+  if(!TPL)makeTpl();
+  const {W,H,D}=SC, M=quadMap(SC.P);
+  const S=(c,r,du,dv)=>{const [x,y]=M((c+du)/8,(r+dv)/9), X=Math.round(x), Y=Math.round(y); if(X<0||Y<0||X>=W||Y>=H)return null; const i=(Y*W+X)*4; return [D[i],D[i+1],D[i+2]];};
+  const lum=p=>.3*p[0]+.59*p[1]+.11*p[2], isRed=p=>p[0]>100&&p[0]>p[1]*1.45&&p[0]>p[2]*1.3;
+  const bgs=[]; for(let r=0;r<9;r++)for(let c=0;c<8;c++)for(const [du,dv] of[[.5,.5],[.38,.5],[.62,.5],[.5,.38],[.5,.62]]){const p=S(c,r,du,dv); if(p)bgs.push(p);}
+  const med=k=>{const a=bgs.map(p=>p[k]).sort((x,y)=>x-y); return a[a.length>>1]||0;}, bg=[med(0),med(1),med(2)];
+  const far=p=>Math.hypot(p[0]-bg[0],p[1]-bg[1],p[2]-bg[2])>55;
+  const found=[];
+  for(let r=0;r<10;r++)for(let c=0;c<9;c++){
+    let n=0,off=0,red=0,dark=0; const band=[...Array(5)].map(()=>[0,0,0,0,0]);
+    for(let a=0;a<24;a++)for(let k=1;k<=8;k++){const rad=k/8*.42, th=(a+.5)/24*2*Math.PI, p=S(c,r,rad*Math.cos(th),rad*Math.sin(th)); if(!p)continue;
+      n++; if(far(p))off++; if(isRed(p))red++; else if(lum(p)<85)dark++;
+      const b=band[Math.min(4,Math.floor((k-1)*5/8))], l=lum(p); b[0]+=p[0]; b[1]+=p[1]; b[2]+=p[2]; b[3]+=l*l; b[4]++;}
+    if(!n||off/n<.55)continue;
+    const feat=[]; for(const b of band){const m=b[4]||1, l=(.3*b[0]+.59*b[1]+.11*b[2])/m; feat.push(b[0]/m,b[1]/m,b[2]/m,Math.sqrt(Math.max(0,b[3]/m-l*l)));}
+    // character: Otsu threshold inside the inner ring, the minority side is the ink
+    const G=28, vals=new Float32Array(G*G).fill(-1), hist=new Array(64).fill(0);
+    for(let j=0;j<G;j++)for(let i=0;i<G;i++){const du=((i+.5)/G-.5)*.66, dv=((j+.5)/G-.5)*.66; if(du*du+dv*dv>.33*.33)continue; const p=S(c,r,du,dv); if(!p)continue; const l=lum(p); vals[j*G+i]=l; hist[Math.min(63,l>>2)]++;}
+    let tot=0,sum=0; hist.forEach((h,i)=>{tot+=h; sum+=i*h;}); let wb=0,sb=0,bestV=-1,th=32;
+    for(let i=0;i<64;i++){wb+=hist[i]; if(!wb||wb===tot)continue; sb+=i*hist[i]; const mb=sb/wb, mf=(sum-sb)/(tot-wb), v=wb*(tot-wb)*(mb-mf)**2; if(v>bestV){bestV=v; th=i;}}
+    // the background is whatever fills the edge of the sampled disk
+    let lo=0,cnt=0; vals.forEach((v,i)=>{if(v<0)return; const du=((i%G)+.5)/G-.5, dv=(Math.floor(i/G)+.5)/G-.5; if(du*du+dv*dv<.4*.4)return; cnt++; if((v>>2)<=th)lo++;});
+    const inkDark=lo<=cnt/2, m=new Uint8Array(G*G); vals.forEach((v,i)=>{if(v>=0)m[i]=inkDark?(v>>2)<=th:(v>>2)>th;});
+    const v=normMask(m,G), sc={}; if(v){let rv=v; for(let q=0;q<4;q++){for(const T of TPL){const s=corr(rv,T.v); if(!(sc[T.t]>=s))sc[T.t]=s;} rv=rot90(rv);}}
+    found.push({r,c,col:red>dark?'r':'b',feat,sc,contrast:bestV/(tot*tot||1)});
+  }
+  // orientation: which way round puts more pieces on their own side's starting squares
+  const idx=(f,fl)=>fl?(9-f.r)*9+(8-f.c):f.r*9+f.c;
+  const score=fl=>found.reduce((s,f)=>s+(SLOT[f.col][idx(f,fl)]?1:0),0);
+  const fl=bottom==='r'?false:bottom==='b'?true:score(true)>score(false);
+  const fd=(a,b)=>Math.sqrt(a.feat.reduce((s,x,i)=>s+(x-b.feat[i])**2,0)/a.feat.length);
+  const B=new Array(90).fill(null), up=[];
+  for(const col of['r','b']){
+    const mine=found.filter(f=>f.col===col); mine.forEach(f=>{f.i=idx(f,fl); f.slot=SLOT[col][f.i]&&SLOT[col][f.i]!=='k';});
+    const sl=mine.filter(f=>f.slot), free=mine.filter(f=>!f.slot), DT=16;
+    let backs=null;
+    for(const f of sl.map(f=>({f,m:sl.filter(g=>fd(f,g)<DT)})).sort((a,b)=>b.m.length-a.m.length)){
+      if(f.m.length<2&&sl.length>1)break;
+      if(free.some(g=>fd(f.f,g)<DT))continue;
+      const best=Math.max(0,...Object.values(f.f.sc)); if(f.m.length<2&&best>.55)continue;
+      backs=f.m; break;}
+    for(const f of mine){
+      const hid=f.slot&&(backs?backs.some(g=>fd(f,g)<DT*1.2):Math.max(0,...Object.values(f.sc))<.45);
+      if(hid)B[f.i]={id:uid++,c:col,t:SLOT[col][f.i],o:SLOT[col][f.i],hid:true}; else up.push(f);}
+  }
+  // face-up pieces: best character, keeping to how many of each a side has and kings in their palace
+  const LIM={k:1,a:2,e:2,h:2,r:2,c:2,p:5}, used={r:{},b:{}}, opts=[];
+  for(const f of up)for(const [t,s] of Object.entries(f.sc)){if(t==='k'&&!inPal(f.col,Math.floor(f.i/9),f.i%9))continue; opts.push({f,t,s});}
+  opts.sort((a,b)=>b.s-a.s);
+  for(const col of['r','b']){ // every side has a king: the face-up piece in its palace that looks most like one
+    const k=opts.find(o=>o.t==='k'&&o.f.col===col); if(k){B[k.f.i]={id:uid++,c:col,t:'k',o:'k',hid:false}; used[col].k=1;}}
+  for(const o of opts){if(B[o.f.i]||(used[o.f.col][o.t]||0)>=LIM[o.t])continue; used[o.f.col][o.t]=(used[o.f.col][o.t]||0)+1; B[o.f.i]={id:uid++,c:o.f.col,t:o.t,o:o.t,hid:false};}
+  for(const f of up)if(!B[f.i]){const t=['p','a','e','h','c','r'].find(t=>(used[f.col][t]||0)<LIM[t]); if(t){used[f.col][t]=(used[f.col][t]||0)+1; B[f.i]={id:uid++,c:f.col,t,o:t,hid:false};}}
+  for(const col of['r','b'])if(!B.some(p=>p&&p.c===col&&p.t==='k'&&!p.hid)&&!B[kingStart(col)])B[kingStart(col)]={id:uid++,c:col,t:'k',o:'k',hid:false};
+  return {B,flip:fl,n:found.length};
+}
+function closeScan(){$('scan').hidden=true; SC.drag=null;}
+$('scanOk').onclick=()=>{
+  let res; try{res=scanRecognize($('scanBottom').value);}catch(e){console.error(e); flash('Nhận diện bị lỗi, thử ảnh khác'); renderStatus(); return;}
+  const turn=$('scanTurn').value; closeScan();
+  startSetup(); SU.B=res.B; SU.turn=turn; $('suTurn').value=turn; flip=res.flip;
+  render(true); flash(`Quét được ${res.n} quân. Coi lại, sai chỗ nào sửa chỗ đó rồi bấm Xong.`); renderStatus();
+};
+$('scanCancel').onclick=closeScan; $('scanBg').onclick=closeScan;
+$('scanAuto').onclick=()=>{SC.P=autoGrid(); scanDraw();};
+addEventListener('resize',()=>{if(!$('scan').hidden){scanSize(); scanDraw();}});
+function closeShot(){$('shotPop').hidden=true; $('tbShot').setAttribute('aria-expanded','false');}
+$('tbShot').onclick=e=>{e.stopPropagation(); const o=$('shotPop').hidden; $('shotPop').hidden=!o; $('tbShot').setAttribute('aria-expanded',o);};
+document.addEventListener('click',e=>{if(!$('shotPop').hidden&&!e.target.closest('#shotPop'))closeShot();});
+$('shotCam').onclick=()=>{closeShot(); $('scanCam').click();};
+$('shotFile').onclick=()=>{closeShot(); $('scanFile').click();};
+for(const id of['scanCam','scanFile'])$(id).onchange=e=>{const f=e.target.files[0]; e.target.value=''; if(f)openScan(f);};
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>/^image\//.test(f.type)); if(f&&$('modal').hidden){e.preventDefault(); openScan(f);}});
 $('tbFlip').onclick=()=>{flip=!flip; render(true);};
 $('tbLabel').onclick=()=>{label=label==='han'?'vn':'han'; saveCfg(); syncControls(); if(SU.on)buildPalette(); render(true);};
 $('navPrev').onclick=()=>{if(view==null){if(G.hist.length)goView(G.hist.length-1);} else if(view>0)goView(view-1);};
@@ -1294,8 +1491,8 @@ $('pickCancel').onclick=()=>{closePicker(); sel=-1; selMoves=[]; renderMarks();}
 $('undoBtn').onclick=undo;
 $('sound').onchange=e=>{SND.mode=e.target.value; try{localStorage.setItem('ctu-sound',SND.mode);}catch(_){} if(SND.mode==='off'){try{speechSynthesis.cancel();}catch(_){}} else sfx('move',{cap:false,rev:false,chk:SND.mode==='voice',over:null});};
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){if(!$('modal').hidden)closeModal(); else if(!$('drawer').hidden)closeDrawer(); return;}
-  if(e.target.closest('input,textarea,select')||!$('modal').hidden||!$('drawer').hidden||SU.on)return;
+  if(e.key==='Escape'){if(!$('scan').hidden){closeScan();return;} if(!$('shotPop').hidden){closeShot();return;} if(!$('modal').hidden)closeModal(); else if(!$('drawer').hidden)closeDrawer(); return;}
+  if(e.target.closest('input,textarea,select')||!$('modal').hidden||!$('scan').hidden||!$('drawer').hidden||SU.on)return;
   if(e.key==='ArrowLeft')$('navPrev').click(); else if(e.key==='ArrowRight')$('navNext').click();
 });
 
