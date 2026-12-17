@@ -11,7 +11,7 @@ Cờ tướng úp chơi ngay trên trình duyệt, chỉ một file `index.html`
 - Máy đi giùm một nước khi bạn bí
 - Sổ khai cuộc do máy phân tích sâu các thế cờ đầu ván; mức Khó và Cao thủ đi theo sổ
 - Sắp quân: tự bày thế cờ rồi đánh tiếp hoặc phân tích
-- Quét bàn cờ từ ảnh: chụp bàn cờ hoặc chọn ảnh chụp màn hình app khác (trên máy tính dán ảnh bằng Ctrl+V cũng được), máy nhận ra quân úp, quân ngửa rồi đưa vào Sắp quân để sửa lại cho đúng
+- Quét bàn cờ từ ảnh: chụp bàn cờ hoặc chọn ảnh chụp màn hình app khác (trên máy tính dán ảnh bằng Ctrl+V cũng được), máy nhận ra quân úp, quân ngửa rồi đưa vào Sắp quân để sửa lại cho đúng. Chỗ nào bạn sửa thì máy nhớ kiểu chữ đó, lần sau quét ảnh cùng app sẽ nhận đúng hơn
 - Chép FEN, dán FEN (quân úp ghi là `X`/`x`), chép biên bản
 - Tua lại ván: xem từng nước cũ, đi tiếp từ một nước bất kỳ
 - Lật quân tự động (ngẫu nhiên) hoặc tự chọn quân

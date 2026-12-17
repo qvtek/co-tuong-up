@@ -1182,12 +1182,14 @@ function onSquare(r,c){
 
 /* ---------- setup (sắp quân) ---------- */
 function startSetup(){
+  if(typeof SC!=='undefined')SC.last=null;
   closeDrawer(); if(pending!=null)closePicker(); killWorker(); reqId++;
   view=null; sel=-1; selMoves=[]; SU.on=true; SU.B=G.B.map(p=>p&&{...p}); SU.turn=G.turn; SU.tool={c:'r',t:'k'};
   $('suTurn').value=SU.turn; buildPalette(); render(true);
 }
 function endSetup(apply){
-  if(apply){const r=buildState(SU.B,SU.turn); if(r.err){flash(r.err); renderStatus(); return;} SU.on=false; applyState(r.S); return;}
+  if(apply){const r=buildState(SU.B,SU.turn); if(r.err){flash(r.err); renderStatus(); return;} scanLearn(); SU.on=false; applyState(r.S); return;}
+  SC.last=null;
   SU.on=false; if(G)render(true);
 }
 function buildPalette(){
@@ -1385,7 +1387,17 @@ $('scanCv').addEventListener('pointermove',e=>{
 for(const ev of['pointerup','pointercancel'])$('scanCv').addEventListener(ev,()=>{SC.drag=null;});
 
 const TCH={k:'帥帅將将',a:'仕士',e:'相象',h:'傌馬马',r:'俥車车',c:'炮砲包',p:'兵卒'};
-let TPL=null;
+let TPL=null, LEARN=null;
+// Characters the player confirmed after a scan (Done in setup), so the next picture from the same app matches exactly.
+function loadLearn(){LEARN=[]; try{for(const [t,str] of JSON.parse(localStorage.getItem('ctu-scan-tpl')||'[]'))LEARN.push({t,raw:str,v:desc(Array.from(str,ch=>(+ch)/9))});}catch(e){}}
+function scanLearn(){
+  const L=SC.last; SC.last=null; if(!L)return; if(!LEARN)loadLearn();
+  for(const it of L){const p=SU.B[it.i]; if(!p||p.hid)continue; const d=desc(it.v);
+    if(LEARN.some(T=>T.t===p.t&&corr(d,T.v)>.97))continue;
+    LEARN.push({t:p.t,raw:Array.from(it.v,z=>Math.round(z*9)).join(''),v:d});}
+  if(LEARN.length>240)LEARN.splice(0,LEARN.length-240);
+  try{localStorage.setItem('ctu-scan-tpl',JSON.stringify(LEARN.map(T=>[T.t,T.raw])));}catch(e){}
+}
 function normMask(m,n){ // binary n*n mask -> 20*20, cropped to the ink (trimmed 2%) and centred
   const xs=[],ys=[]; for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(m[y*n+x]){xs.push(x); ys.push(y);}
   if(xs.length<6)return null; xs.sort((a,b)=>a-b); ys.sort((a,b)=>a-b);
@@ -1394,7 +1406,20 @@ function normMask(m,n){ // binary n*n mask -> 20*20, cropped to the ink (trimmed
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){let s=0;
     for(let b=0;b<3;b++)for(let a=0;a<3;a++){const X=Math.floor(cx-sz/2+(i+(a+.5)/3)*sz/N), Y=Math.floor(cy-sz/2+(j+(b+.5)/3)*sz/N); if(X>=0&&Y>=0&&X<n&&Y<n&&m[Y*n+X])s++;}
     out[j*N+i]=s/9;}
+  // blur twice so the same character in another font (strokes a little off) still matches
+  for(let it=0;it<2;it++){const t=out.slice(); for(let j=0;j<N;j++)for(let i=0;i<N;i++){let s=0,c=0;
+    for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const x=i+a,y=j+b; if(x>=0&&y>=0&&x<N&&y<N){s+=t[y*N+x]; c++;}} out[j*N+i]=s/c;}}
   return out;
+}
+// descriptor: the blurred picture plus where the strokes run (gradient directions, 4x4 zones x 6 directions)
+function desc(v){
+  const N=20, o=[], h=new Float32Array(16*6);
+  for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){const gx=v[y*N+x+1]-v[y*N+x-1], gy=v[(y+1)*N+x]-v[(y-1)*N+x], m=Math.hypot(gx,gy); if(m<.02)continue;
+    let a=Math.atan2(gy,gx); if(a<0)a+=Math.PI; const bi=Math.min(5,Math.floor(a/Math.PI*6)), z=Math.min(3,Math.floor(y/5))*4+Math.min(3,Math.floor(x/5)); h[z*6+bi]+=m;}
+  let n=0; for(const x of h)n+=x*x; n=Math.sqrt(n)||1; let pm=0; for(const x of v)pm+=x; pm/=v.length;
+  let pn=0; for(const x of v)pn+=(x-pm)**2; pn=Math.sqrt(pn)||1;
+  for(const x of v)o.push((x-pm)/pn); for(const x of h)o.push(x/n*1.4);
+  return o;
 }
 function corr(a,b){let n=a.length,sa=0,sb=0,saa=0,sbb=0,sab=0; for(let i=0;i<n;i++){sa+=a[i];sb+=b[i];saa+=a[i]*a[i];sbb+=b[i]*b[i];sab+=a[i]*b[i];}
   const v=(saa-sa*sa/n)*(sbb-sb*sb/n); return v>0?(sab-sa*sb/n)/Math.sqrt(v):0;}
@@ -1402,37 +1427,54 @@ function rot90(v){const N=20,o=new Float32Array(N*N); for(let y=0;y<N;y++)for(le
 function makeTpl(){
   TPL=[]; const seen=new Set(), n=64, cv=document.createElement('canvas'); cv.width=cv.height=n; const x=cv.getContext('2d',{willReadFrequently:true});
   for(const f of['"Noto Serif TC"','KaiTi','STKaiti','"Kaiti SC"','SimSun','"Songti SC"','SimHei','"Microsoft YaHei"','"PingFang SC"','"Noto Sans CJK SC"','"Noto Serif CJK SC"','serif','sans-serif'])
-    for(const w of[900,400])for(const [t,chs] of Object.entries(TCH))for(const ch of chs){
-      x.fillStyle='#fff'; x.fillRect(0,0,n,n); x.fillStyle='#000'; x.font=`${w} 48px ${f}`; x.textAlign='center'; x.textBaseline='middle'; x.fillText(ch,n/2,n/2+2);
+    for(const w of[900,400])for(const bold of[0,3,6])for(const [t,chs] of Object.entries(TCH))for(const ch of chs){
+      x.fillStyle='#fff'; x.fillRect(0,0,n,n); x.fillStyle=x.strokeStyle='#000'; x.font=`${w} 46px ${f}`; x.textAlign='center'; x.textBaseline='middle';
+      if(bold){x.lineWidth=bold; x.lineJoin='round'; x.strokeText(ch,n/2,n/2+2);} x.fillText(ch,n/2,n/2+2); // thickened copies for heavy, rounded faces
       const d=x.getImageData(0,0,n,n).data, m=new Uint8Array(n*n); for(let i=0;i<n*n;i++)m[i]=d[i*4]<128;
-      const v=normMask(m,n); if(!v)continue; const key=Array.from(v,z=>z>.5?1:0).join(''); if(seen.has(key))continue; seen.add(key); TPL.push({t,v});}
+      const v=normMask(m,n); if(!v)continue; const key=Array.from(v,z=>Math.round(z*4)).join(''); if(seen.has(key))continue; seen.add(key); TPL.push({t,v:desc(v)});}
 }
 function scanRecognize(bottom){
-  if(!TPL)makeTpl();
+  if(!TPL)makeTpl(); if(!LEARN)loadLearn(); const ALL=TPL.concat(LEARN);
   const {W,H,D}=SC, M=quadMap(SC.P);
   const S=(c,r,du,dv)=>{const [x,y]=M((c+du)/8,(r+dv)/9), X=Math.round(x), Y=Math.round(y); if(X<0||Y<0||X>=W||Y>=H)return null; const i=(Y*W+X)*4; return [D[i],D[i+1],D[i+2]];};
   const lum=p=>.3*p[0]+.59*p[1]+.11*p[2], isRed=p=>p[0]>100&&p[0]>p[1]*1.45&&p[0]>p[2]*1.3;
   const bgs=[]; for(let r=0;r<9;r++)for(let c=0;c<8;c++)for(const [du,dv] of[[.5,.5],[.38,.5],[.62,.5],[.5,.38],[.5,.62]]){const p=S(c,r,du,dv); if(p)bgs.push(p);}
   const med=k=>{const a=bgs.map(p=>p[k]).sort((x,y)=>x-y); return a[a.length>>1]||0;}, bg=[med(0),med(1),med(2)];
   const far=p=>Math.hypot(p[0]-bg[0],p[1]-bg[1],p[2]-bg[2])>55;
-  const found=[];
+  const found=[], md=a=>{a.sort((x,y)=>x-y); return a.length?a[a.length>>1]:0;};
   for(let r=0;r<10;r++)for(let c=0;c<9;c++){
-    let n=0,off=0,red=0,dark=0; const band=[...Array(5)].map(()=>[0,0,0,0,0]);
+    let n=0,off=0,red=0,dark=0; const band=[...Array(5)].map(()=>[[],[],[],[]]);
     for(let a=0;a<24;a++)for(let k=1;k<=8;k++){const rad=k/8*.42, th=(a+.5)/24*2*Math.PI, p=S(c,r,rad*Math.cos(th),rad*Math.sin(th)); if(!p)continue;
       n++; if(far(p))off++; if(isRed(p))red++; else if(lum(p)<85)dark++;
-      const b=band[Math.min(4,Math.floor((k-1)*5/8))], l=lum(p); b[0]+=p[0]; b[1]+=p[1]; b[2]+=p[2]; b[3]+=l*l; b[4]++;}
+      const b=band[Math.min(4,Math.floor((k-1)*5/8))]; b[0].push(p[0]); b[1].push(p[1]); b[2].push(p[2]); b[3].push(lum(p));}
     if(!n||off/n<.55)continue;
-    const feat=[]; for(const b of band){const m=b[4]||1, l=(.3*b[0]+.59*b[1]+.11*b[2])/m; feat.push(b[0]/m,b[1]/m,b[2]/m,Math.sqrt(Math.max(0,b[3]/m-l*l)));}
-    // character: Otsu threshold inside the inner ring, the minority side is the ink
+    // medians, so an arrow or a highlight drawn over a piece does not change how it looks much
+    const feat=[]; for(const b of band){const l=md(b[3].slice()); feat.push(md(b[0]),md(b[1]),md(b[2]),md(b[3].map(x=>Math.abs(x-l))));}
+    // disk radius: where rays from the centre meet the board colour again
+    const rs=[]; for(let a=0;a<16;a++){const th=(a+.5)/16*2*Math.PI; for(let rad=.3;rad<=.56;rad+=.01){const p=S(c,r,rad*Math.cos(th),rad*Math.sin(th)); if(!p||!far(p)){rs.push(rad); break;}}}
+    found.push({r,c,col:red>dark?'r':'b',feat,R:rs.length>4?md(rs):.44});
+  }
+  // the character sits inside 80% of the disk (inside the inner ring if there is one)
+  const RD=Math.min(.5,Math.max(.3,md(found.map(f=>f.R))||.44)), CR=RD*.78;
+  for(const f of found){const {r,c}=f;
+    // Otsu threshold on brightness; the class that fills the edge of the sampled disk is the background
     const G=28, vals=new Float32Array(G*G).fill(-1), hist=new Array(64).fill(0);
-    for(let j=0;j<G;j++)for(let i=0;i<G;i++){const du=((i+.5)/G-.5)*.66, dv=((j+.5)/G-.5)*.66; if(du*du+dv*dv>.33*.33)continue; const p=S(c,r,du,dv); if(!p)continue; const l=lum(p); vals[j*G+i]=l; hist[Math.min(63,l>>2)]++;}
+    for(let j=0;j<G;j++)for(let i=0;i<G;i++){const x=(i+.5)/G-.5, y=(j+.5)/G-.5; if(x*x+y*y>.25)continue; const p=S(c,r,x*2*CR,y*2*CR); if(!p)continue; const l=lum(p); vals[j*G+i]=l; hist[Math.min(63,l>>2)]++;}
     let tot=0,sum=0; hist.forEach((h,i)=>{tot+=h; sum+=i*h;}); let wb=0,sb=0,bestV=-1,th=32;
     for(let i=0;i<64;i++){wb+=hist[i]; if(!wb||wb===tot)continue; sb+=i*hist[i]; const mb=sb/wb, mf=(sum-sb)/(tot-wb), v=wb*(tot-wb)*(mb-mf)**2; if(v>bestV){bestV=v; th=i;}}
-    // the background is whatever fills the edge of the sampled disk
-    let lo=0,cnt=0; vals.forEach((v,i)=>{if(v<0)return; const du=((i%G)+.5)/G-.5, dv=(Math.floor(i/G)+.5)/G-.5; if(du*du+dv*dv<.4*.4)return; cnt++; if((v>>2)<=th)lo++;});
-    const inkDark=lo<=cnt/2, m=new Uint8Array(G*G); vals.forEach((v,i)=>{if(v>=0)m[i]=inkDark?(v>>2)<=th:(v>>2)>th;});
-    const v=normMask(m,G), sc={}; if(v){let rv=v; for(let q=0;q<4;q++){for(const T of TPL){const s=corr(rv,T.v); if(!(sc[T.t]>=s))sc[T.t]=s;} rv=rot90(rv);}}
-    found.push({r,c,col:red>dark?'r':'b',feat,sc,contrast:bestV/(tot*tot||1)});
+    // the piece's own colour, from the band between the character and the rim; the ink is the other class
+    const body=[]; for(let a=0;a<32;a++){const th2=(a+.5)/32*2*Math.PI; for(const k of[.88,.94]){const p=S(c,r,RD*k*Math.cos(th2),RD*k*Math.sin(th2)); if(p)body.push(lum(p));}}
+    let eLo=0,eN=0,aLo=0,aN=0; vals.forEach((v,i)=>{if(v<0)return; const x=(i%G+.5)/G-.5, y=(Math.floor(i/G)+.5)/G-.5, lo=(v>>2)<=th; aN++; if(lo)aLo++; if(x*x+y*y>=.16){eN++; if(lo)eLo++;}});
+    // three votes: the body colour is light, the rim of the sample is mostly light, the dark class is the smaller one
+    const inkDark=((md(body)>>2)>th)+(eLo<=eN/2)+(aLo<=aN/2)>=2, m=new Uint8Array(G*G); vals.forEach((v,i)=>{if(v>=0)m[i]=inkDark?(v>>2)<=th:(v>>2)>th;});
+    // drop blobs that lie wholly near the rim: bits of an inner ring or of a neighbour, not the character
+    const lab=new Int32Array(G*G).fill(-1);
+    for(let i0=0;i0<G*G;i0++){if(!m[i0]||lab[i0]>=0)continue; const st=[i0], mem=[]; lab[i0]=i0; let inner=false;
+      while(st.length){const i=st.pop(); mem.push(i); const x=i%G, y=Math.floor(i/G), dx=(x+.5)/G-.5, dy=(y+.5)/G-.5; if(dx*dx+dy*dy<.38*.38)inner=true;
+        for(const j of[x>0?i-1:-1,x<G-1?i+1:-1,y>0?i-G:-1,y<G-1?i+G:-1])if(j>=0&&m[j]&&lab[j]<0){lab[j]=i0; st.push(j);}}
+      if(!inner||mem.length<3)for(const i of mem)m[i]=0;}
+    const v=normMask(m,G), sc={}; if(v){let rv=v; for(let q=0;q<4;q++){const d=desc(rv); for(const T of ALL){const s=corr(d,T.v); if(!(sc[T.t]>=s))sc[T.t]=s;} rv=rot90(rv);}}
+    f.sc=sc; f.v=v;
   }
   // orientation: which way round puts more pieces on their own side's starting squares
   const idx=(f,fl)=>fl?(9-f.r)*9+(8-f.c):f.r*9+f.c;
@@ -1442,7 +1484,7 @@ function scanRecognize(bottom){
   const B=new Array(90).fill(null), up=[];
   for(const col of['r','b']){
     const mine=found.filter(f=>f.col===col); mine.forEach(f=>{f.i=idx(f,fl); f.slot=SLOT[col][f.i]&&SLOT[col][f.i]!=='k';});
-    const sl=mine.filter(f=>f.slot), free=mine.filter(f=>!f.slot), DT=16;
+    const sl=mine.filter(f=>f.slot), free=mine.filter(f=>!f.slot), DT=45;
     let backs=null;
     for(const f of sl.map(f=>({f,m:sl.filter(g=>fd(f,g)<DT)})).sort((a,b)=>b.m.length-a.m.length)){
       if(f.m.length<2&&sl.length>1)break;
@@ -1462,14 +1504,14 @@ function scanRecognize(bottom){
   for(const o of opts){if(B[o.f.i]||(used[o.f.col][o.t]||0)>=LIM[o.t])continue; used[o.f.col][o.t]=(used[o.f.col][o.t]||0)+1; B[o.f.i]={id:uid++,c:o.f.col,t:o.t,o:o.t,hid:false};}
   for(const f of up)if(!B[f.i]){const t=['p','a','e','h','c','r'].find(t=>(used[f.col][t]||0)<LIM[t]); if(t){used[f.col][t]=(used[f.col][t]||0)+1; B[f.i]={id:uid++,c:f.col,t,o:t,hid:false};}}
   for(const col of['r','b'])if(!B.some(p=>p&&p.c===col&&p.t==='k'&&!p.hid)&&!B[kingStart(col)])B[kingStart(col)]={id:uid++,c:col,t:'k',o:'k',hid:false};
-  return {B,flip:fl,n:found.length};
+  return {B,flip:fl,n:found.length,last:found.filter(f=>f.v).map(f=>({i:f.i,v:f.v}))};
 }
 function closeScan(){$('scan').hidden=true; SC.drag=null;}
 $('scanOk').onclick=()=>{
   let res; try{res=scanRecognize($('scanBottom').value);}catch(e){console.error(e); flash('Nhận diện bị lỗi, thử ảnh khác'); renderStatus(); return;}
   const turn=$('scanTurn').value; closeScan();
-  startSetup(); SU.B=res.B; SU.turn=turn; $('suTurn').value=turn; flip=res.flip;
-  render(true); flash(`Quét được ${res.n} quân. Coi lại, sai chỗ nào sửa chỗ đó rồi bấm Xong.`); renderStatus();
+  startSetup(); SC.last=res.last; SU.B=res.B; SU.turn=turn; $('suTurn').value=turn; flip=res.flip;
+  render(true); flash(`Quét được ${res.n} quân. Sai chỗ nào sửa chỗ đó rồi bấm Xong, máy nhớ để lần sau nhận đúng hơn.`); renderStatus();
 };
 $('scanCancel').onclick=closeScan; $('scanBg').onclick=closeScan;
 $('scanAuto').onclick=()=>{SC.P=autoGrid(); scanDraw();};
