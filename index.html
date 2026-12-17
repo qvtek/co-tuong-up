@@ -851,12 +851,15 @@ function tune(t0,notes,step){const ctx=SND.ctx; notes.forEach((f,i)=>{const t=t0
   g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.35,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+step*1.8);
   o.connect(g); g.connect(SND.master); o.start(t); o.stop(t+step*2);});}
 function pickVoice(){
+  // Android app: the WebView has no speech synthesis, the app reads aloud with the phone's own TTS
+  if(window.CtuNative&&window.CtuNative.speak){SND.voice={lang:'native'}; SND.voiceText='Chiếu tướng!'; return;}
   try{const vs=speechSynthesis.getVoices(); const vi=vs.find(v=>/^vi/i.test(v.lang)), zh=vs.find(v=>/^zh/i.test(v.lang));
     if(vi){SND.voice=vi; SND.voiceText='Chiếu tướng!';} else if(zh){SND.voice=zh; SND.voiceText='将军!';} else {SND.voice=null; SND.voiceText='';}}catch(e){}
 }
-try{if(window.speechSynthesis){pickVoice(); speechSynthesis.onvoiceschanged=pickVoice;}}catch(e){}
+try{if(window.CtuNative&&window.CtuNative.speak)pickVoice(); else if(window.speechSynthesis){pickVoice(); speechSynthesis.onvoiceschanged=pickVoice;}}catch(e){}
 function say(text,delay){
   if(SND.mode!=='voice'||!SND.voice||!text)return;
+  if(SND.voice.lang==='native'){setTimeout(()=>{try{window.CtuNative.speak('Chiếu tướng!','将军!');}catch(e){}},delay*1000); return;}
   setTimeout(()=>{try{speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.voice=SND.voice; u.lang=SND.voice.lang; u.rate=1.05; u.pitch=0.9; u.volume=1; speechSynthesis.speak(u);}catch(e){}},delay*1000);
 }
 function sfx(kind,info){
@@ -976,7 +979,10 @@ const NATIVE=(()=>{
   return null;})();
 const nativeCh={}; let nativeSeq=0;
 window.__ctuEngine=(ch,d)=>{const w=nativeCh[ch]; if(!w)return; if(typeof d==='string')d=JSON.parse(d); if(!d.info)delete nativeCh[ch]; if(w.onmessage)w.onmessage({data:d});};
-if(NATIVE)Promise.resolve(NATIVE.threads()).then(n=>{const e=$('engInfo'); e.textContent=`Máy đang dùng engine C++ chạy thẳng trên thiết bị, ${n} luồng. Thiết bị càng mạnh thì máy đánh càng hay.`; e.hidden=false;}).catch(()=>{});
+let NTH=0;
+function engLabel(){return NATIVE?`engine C++${NTH?`, ${NTH} luồng`:''}`:'engine JS';}
+if(NATIVE){const e=$('engInfo'); const show=()=>{e.textContent=`Máy đang dùng engine C++ chạy thẳng trên thiết bị${NTH?`, ${NTH} luồng`:''}. Thiết bị càng mạnh thì máy đánh càng hay.`; e.hidden=false;};
+  show(); try{Promise.resolve(NATIVE.threads()).then(n=>{NTH=+n||0; show();}).catch(()=>{});}catch(_){}}
 function makeWorker(){
   if(NATIVE){const ch=++nativeSeq; const w={onmessage:null,onerror:null,
     postMessage(d){nativeCh[ch]=w; NATIVE.post(ch,JSON.stringify(d));},
@@ -1215,7 +1221,7 @@ function pvText(pv,S){
 }
 function renderAn(){
   const btn=$('anToggle'); btn.textContent=AN.on?'Dừng phân tích':'Bắt đầu phân tích'; btn.className=AN.on?'':'primary';
-  $('anInfo').textContent=!AN.on?'':AN.done?(AN.depth?`Xong, tính sâu ${AN.depth} nước`:''):(AN.depth?`Đang tính… sâu ${AN.depth} nước`:'Đang tính…');
+  $('anInfo').textContent=!AN.on?'':(AN.done?(AN.depth?`Xong, tính sâu ${AN.depth} nước`:''):(AN.depth?`Đang tính… sâu ${AN.depth} nước`:'Đang tính…'))+` · ${engLabel()}`;
   const ev=$('anEval'), ul=$('anLines'); ul.innerHTML='';
   if(!AN.on){ev.innerHTML='<small>Bấm nút để máy tính nước hay nhất cho thế cờ đang hiện trên bàn.</small>'; return;}
   if(SU.on){ev.innerHTML='<small>Sắp quân xong rồi máy mới phân tích.</small>'; return;}

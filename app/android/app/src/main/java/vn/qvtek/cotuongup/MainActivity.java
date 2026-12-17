@@ -7,12 +7,15 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+
+import java.util.Locale;
 
 // The game page (same index.html as the website) in a WebView. The page finds window.CtuNative and
 // sends its engine requests here instead of to its JavaScript worker; the C++ engine answers through
@@ -29,6 +32,9 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingPermission;
+    // "Chiếu tướng!" read by the phone's text-to-speech: Vietnamese if installed, else Chinese, else nothing
+    private TextToSpeech tts;
+    private volatile int ttsLang = 0; // 0 none, 1 Vietnamese, 2 Chinese
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -59,6 +65,13 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        tts = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS) return;
+            if (tts.setLanguage(new Locale("vi", "VN")) >= TextToSpeech.LANG_AVAILABLE) ttsLang = 1;
+            else if (tts.setLanguage(Locale.SIMPLIFIED_CHINESE) >= TextToSpeech.LANG_AVAILABLE) ttsLang = 2;
+            tts.setSpeechRate(1.05f);
+            tts.setPitch(0.9f);
+        });
         nativeInit();
         if (state != null) web.restoreState(state);
         else web.loadUrl("file:///android_asset/index.html");
@@ -74,6 +87,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void post(int ch, String req) { nativePost(ch, req); }
         @JavascriptInterface public void stop(int ch) { nativeStop(ch); }
         @JavascriptInterface public int threads() { return nativeThreads(); }
+        @JavascriptInterface public void speak(String vi, String zh) {
+            int l = ttsLang;
+            if (l == 0 || tts == null) return;
+            tts.speak(l == 1 ? vi : zh, TextToSpeech.QUEUE_FLUSH, null, "ctu");
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (tts != null) tts.shutdown();
+        super.onDestroy();
     }
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
