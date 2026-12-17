@@ -46,9 +46,9 @@ function play(red,black){let b=start(),turn=0; const cap=[[],[]]; let pos=[]; co
   const p=b[m>>7],q=b[m&127]; if(q)cap[q.c].push({t:q.t,hid:q.hid});
   b=doMove(b,m); turn=1-turn; if(q||p.hid)pos=[]; const pe=ent(); pos.push(pe);
     const idx=[]; pos.forEach((e,i)=>{if(e.k===pe.k)idx.push(i);});
-  if(idx.length>=3){const last=pos.length-1,first=idx[0]; let ma=true,oa=true;
+  if(idx.length>=3){const last=pos.length-1,first=idx[idx.length-3]; let ma=true,oa=true;
    for(let i=first+1;i<=last;i++){if((last-i)%2===0){if(!pos[i].chk)ma=false;}else{if(!pos[i].chk)oa=false;}}
-   if(ma&&!oa)return turn; if(oa&&!ma)return 1-turn; return -1;}
+   if(ma&&!oa)return turn; if(oa&&!ma)return 1-turn; if(idx.length>=5)return -1;}
  }
  return -1;}
 let w=0,l=0,d=0; const s0=seed;

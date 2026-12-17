@@ -274,7 +274,8 @@ struct Searcher {
       if (stH[j] == stH[n]) {
         bool meAll = true, oppAll = true;
         for (int i = j + 1; i <= n; i++) { if ((n - i) % 2 == 0) { if (!stChk[i]) oppAll = false; } else { if (!stChk[i]) meAll = false; } }
-        out = (oppAll && !meAll) ? 5000 : (meAll && !oppAll) ? -5000 : 0;
+        // perpetual check loses: scored like being mated right here, so a lost side keeps fighting instead
+        out = (oppAll && !meAll) ? MATE - (n - BASE) : (meAll && !oppAll) ? -MATE + (n - BASE) : 0;
         return true;
       }
     }

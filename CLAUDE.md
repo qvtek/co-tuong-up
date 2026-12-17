@@ -22,7 +22,9 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 - Quân úp đi theo quân gốc của ô nó đứng lúc đầu ván. Lật ra quân gì thì từ đó đi theo quân đó.
 - Lật quân có 2 kiểu, chọn trong cài đặt: **Tự động** (bốc ngẫu nhiên) và **Tự chọn quân** (người đi chọn từ những quân còn lại). Ở kiểu tự chọn, máy cũng chọn quân lật có lợi nhất cho nó.
 - **Ăn quân úp:** bên ăn được thấy quân bị ăn là quân gì, bên bị ăn thì không thấy.
-- **Chiếu dai:** lặp thế cờ 3 lần mà một bên chiếu liên tục thì bên đó thua. Lặp 3 lần mà không ai chiếu dai thì hoà.
+- **Chiếu dai:** lặp thế cờ 3 lần mà một bên chiếu liên tục thì bên đó thua. Lặp thường (không ai chiếu dai) thì 5 lần mới xử hoà (anh Quyên đổi ngày 17/12).
+- Engine tính chiếu dai bị xử thua như bị chiếu bí ngay tại đó, nên sắp thua thì máy chống tiếp bằng biến dài nhất chứ không chiếu dai để bị xử thua.
+- Trang không có khung Luật chơi (anh Quyên bỏ cho gọn, người chơi đã biết luật).
 
 ## Cấu trúc `index.html`
 
@@ -35,7 +37,7 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
   - `const BOOK=/*BOOK*/{...}/*ENDBOOK*/, BOOK_GAMES=/*BOOKN*/957/*ENDBOOKN*/`: sổ khai cuộc. Giữ nguyên các dấu `/*BOOK*/`, `/*ENDBOOK*/`, `/*BOOKN*/`, `/*ENDBOOKN*/` vì script tạo sổ dựa vào đó để thay nội dung. Khoá của sổ là `fnv(encodeBoard(S).join(',') + turn)`. Máy dùng sổ để đi mấy nước đầu ở mức Khó và Cao thủ.
   - `toFen()` / `fromFen()`: FEN kiểu cờ tướng, quân úp ghi là `X` (Đỏ) hoặc `x` (Đen).
 - Engine: alpha-beta đào sâu dần, PVS, aspiration window, null-move, LMR, futility, killer/history, bảng chuyển vị. Sinh nước bằng bảng tính sẵn (`RAY`, `HO`, `HA`, `KM`...), nước nằm trong mảng `MV` dùng chung, điểm thế cờ cộng dồn khi đặt/nhấc quân (`setSq`, `PMG`/`PEG`). Khoảng 5 triệu thế/giây trong Node, đầu ván nghĩ 3 giây được độ sâu 8.
-- Quân úp: ở gốc, nước lật quân được tính với từng mặt có thể lật ra rồi lấy trung bình theo `pool` (kiểu tự chọn thì lấy mặt tốt nhất); trong cây tính, quân vừa lật thành quân `UNK` đứng yên, giá trị `hv`. Phát hiện lặp thế cờ khớp với luật chiếu dai. Chế độ phân tích gọi engine với `analyze:true, multi:3`.
+- Quân úp: ở gốc, nước lật quân được tính với từng mặt có thể lật ra rồi lấy trung bình theo `pool` (kiểu tự chọn thì lấy mặt tốt nhất); trong cây tính, quân vừa lật thành quân `UNK` đứng yên, giá trị `hv`. Phát hiện lặp thế cờ khớp với luật chiếu dai (trong cây tính, lặp lần đầu là đủ xử). Chế độ phân tích gọi engine với `analyze:true, multi:3`.
 - Sửa engine xong thì cho đấu với bản cũ: `tools/selfplay.js` (xem `tools/README.md`).
 
 ## Tính năng hiện có

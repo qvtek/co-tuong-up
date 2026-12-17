@@ -20,7 +20,8 @@ Cờ tướng úp chơi ngay trên trình duyệt, chỉ một file `index.html`
 - Lật quân tự động (ngẫu nhiên) hoặc tự chọn quân
 - Bảng đếm quân úp: bấm vào để bớt hay thêm số quân còn úp (ví dụ khi quét bàn cờ ván khác). Máy tính xác suất lật quân và nước đi theo số mới
 - Ăn quân úp thì bên ăn được xem quân đó là gì, bên bị ăn thì không biết
-- Cấm chiếu mãi: chiếu lặp 3 lần bị xử thua, lặp mà không ai chiếu mãi thì hoà
+- Cấm chiếu mãi: chiếu lặp 3 lần bị xử thua. Lặp nước mà không ai chiếu mãi thì lặp 5 lần mới xử hoà
+- Máy sắp thua cũng không chiếu mãi để bị xử thua, mà chống tiếp bằng nước tốt nhất còn lại
 - Âm thanh đi quân, ăn quân, chiếu tướng (có giọng đọc "Chiếu tướng!")
 
 Máy tính nước đi ngay trên trình duyệt của bạn, không gọi tới dịch vụ nào bên ngoài. Bản web chạy engine C++ dịch sang WebAssembly, nhanh gần gấp đôi engine JS; trình duyệt cũ không chạy được WebAssembly thì tự dùng engine JS.
