@@ -26,7 +26,9 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
   - `cfg` + `saveCfg()`: cài đặt người chơi, lưu ở `localStorage` key `ctu-cfg`. Âm thanh lưu riêng ở key `ctu-sound`.
   - `const BOOK=/*BOOK*/{...}/*ENDBOOK*/, BOOK_GAMES=/*BOOKN*/957/*ENDBOOKN*/`: sổ khai cuộc. Giữ nguyên các dấu `/*BOOK*/`, `/*ENDBOOK*/`, `/*BOOKN*/`, `/*ENDBOOKN*/` vì script tạo sổ dựa vào đó để thay nội dung. Khoá của sổ là `fnv(encodeBoard(S).join(',') + turn)`. Máy dùng sổ để đi mấy nước đầu ở mức Khó và Cao thủ.
   - `toFen()` / `fromFen()`: FEN kiểu cờ tướng, quân úp ghi là `X` (Đỏ) hoặc `x` (Đen).
-- Engine: alpha-beta đào sâu dần, null-move pruning, bảng chuyển vị. Quân úp tính theo xác suất trên những quân còn lại (`pool`, `hv`). Phát hiện lặp thế cờ khớp với luật chiếu dai. Chế độ phân tích gọi engine với `analyze:true, multi:3`.
+- Engine: alpha-beta đào sâu dần, PVS, aspiration window, null-move, LMR, futility, killer/history, bảng chuyển vị. Sinh nước bằng bảng tính sẵn (`RAY`, `HO`, `HA`, `KM`...), nước nằm trong mảng `MV` dùng chung, điểm thế cờ cộng dồn khi đặt/nhấc quân (`setSq`, `PMG`/`PEG`). Khoảng 5 triệu thế/giây trong Node, đầu ván nghĩ 3 giây được độ sâu 8.
+- Quân úp: ở gốc, nước lật quân được tính với từng mặt có thể lật ra rồi lấy trung bình theo `pool` (kiểu tự chọn thì lấy mặt tốt nhất); trong cây tính, quân vừa lật thành quân `UNK` đứng yên, giá trị `hv`. Phát hiện lặp thế cờ khớp với luật chiếu dai. Chế độ phân tích gọi engine với `analyze:true, multi:3`.
+- Sửa engine xong thì cho đấu với bản cũ: `tools/selfplay.js` (xem `tools/README.md`).
 
 ## Tính năng hiện có
 

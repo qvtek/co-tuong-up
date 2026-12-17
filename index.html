@@ -435,15 +435,174 @@ body.desk{overflow:hidden}
 const K=1,A=2,E=3,H=4,R=5,C=6,P=7,UNK=9,MATE=100000,INF=1000000000;
 const BV=[0,0,22,24,40,90,45,10];
 const ROW=new Int8Array(90),COL=new Int8Array(90); for(let i=0;i<90;i++){ROW[i]=(i/9)|0;COL[i]=i%9;}
-const B=new Int8Array(90), kpos=[0,0];
+const B=new Int8Array(90), kpos=[-1,-1];
 const rnd=()=>(Math.random()*4294967296)|0;
 const Z1=new Int32Array(32*90),Z2=new Int32Array(32*90); for(let i=0;i<Z1.length;i++){Z1[i]=rnd();Z2[i]=rnd();}
 const ZS1=rnd(),ZS2=rnd(); let h1=0,h2=0;
 const TTS=1<<20,TM=TTS-1;
 const ttK=new Int32Array(TTS),ttS=new Int32Array(TTS),ttM=new Int32Array(TTS),ttD=new Int8Array(TTS),ttF=new Int8Array(TTS);
-const hist=new Int32Array(90*128),k1=new Int32Array(160),k2=new Int32Array(160);
+const hist=new Int32Array(90*128),k1=new Int32Array(256),k2=new Int32Array(256);
 let HV=[30,30],POOL=[[],[]],deadline=0,nodes=0; const STOP={stop:1};
 const stH1=new Int32Array(1024),stH2=new Int32Array(1024),stChk=new Int8Array(1024),stBar=new Int32Array(1024); let BASE=0;
+// Move tables, built once: the engine reads them instead of recomputing geometry for every move.
+const on=(r,c)=>r>=0&&r<10&&c>=0&&c<9;
+const inPal=(s,r,c)=>c>=3&&c<=5&&(s===0?r>=7:r<=2);
+const ownSide=(s,r)=>s===0?r>=5:r<=4;
+const crossed=(s,r)=>s===0?r<=4:r>=5;
+const MT=new Int8Array(32); for(let p=0;p<32;p++){const k=p&15; MT[p]=k<=7?k:(k>=10?k-8:0);}
+const KM=[[],[]],ADA=[],ADP=[[],[]],ELA=[],ELO=[[],[]],HO=[],HA=[],RAY=[],PF=[[],[]],PSD=[[],[]],PAT=[[],[]],ADS=[],ELS=[];
+(function(){
+  const D4=[[1,0],[-1,0],[0,1],[0,-1]],DG=[[1,1],[1,-1],[-1,1],[-1,-1]],HM=[[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[1,-2],[-1,2],[1,2]];
+  for(let i=0;i<90;i++){const r=ROW[i],c=COL[i];
+    for(const s of[0,1]){
+      KM[s][i]=D4.filter(([a,b])=>on(r+a,c+b)&&inPal(s,r+a,c+b)).map(([a,b])=>(r+a)*9+c+b);
+      ADP[s][i]=DG.filter(([a,b])=>on(r+a,c+b)&&inPal(s,r+a,c+b)).map(([a,b])=>(r+a)*9+c+b);
+      const eo=[]; for(const[a,b]of DG){const tr=r+2*a,tc=c+2*b; if(on(tr,tc)&&ownSide(s,tr))eo.push(tr*9+tc,(r+a)*9+c+b);} ELO[s][i]=eo;
+      const f=s===0?-1:1; PF[s][i]=on(r+f,c)?(r+f)*9+c:-1;
+      PSD[s][i]=crossed(s,r)?[c-1,c+1].filter(x=>x>=0&&x<9).map(x=>r*9+x):[];
+      // squares from which a pawn of side s attacks i
+      const pa=[]; if(on(r-f,c))pa.push((r-f)*9+c); if(crossed(s,r)){if(c>0)pa.push(i-1); if(c<8)pa.push(i+1);} PAT[s][i]=pa;
+    }
+    ADA[i]=DG.filter(([a,b])=>on(r+a,c+b)).map(([a,b])=>(r+a)*9+c+b); ADS[i]=ADA[i];
+    const ea=[]; for(const[a,b]of DG){const tr=r+2*a,tc=c+2*b; if(on(tr,tc))ea.push(tr*9+tc,(r+a)*9+c+b);} ELA[i]=ea; ELS[i]=ea;
+    const ho=[],ha=[]; for(const[a,b]of HM){const tr=r+a,tc=c+b;
+      if(on(tr,tc))ho.push(tr*9+tc,(a===2||a===-2)?(r+a/2)*9+c:r*9+c+b/2);
+      // horse at i-(a,b) jumping by (a,b) lands on i
+      const sr=r-a,sc=c-b; if(on(sr,sc))ha.push(sr*9+sc,(a===2||a===-2)?(sr+a/2)*9+sc:sr*9+sc+b/2);}
+    HO[i]=ho; HA[i]=ha;
+    for(const[a,b]of D4){const L=[]; let tr=r+a,tc=c+b; while(on(tr,tc)){L.push(tr*9+tc);tr+=a;tc+=b;} RAY.push(L);}
+  }
+})();
+const MV=new Int32Array(1<<16),SC=new Int32Array(1<<16); let sp=0;
+// Incremental evaluation: piece-square values summed as pieces are placed and removed.
+const PMG=new Int32Array(32*90),PEG=new Int32Array(32*90),CNT=new Int32Array(32); let MG=0,EG=0,NK=0;
+function setSq(i,v){const o=B[i];
+  if(o){h1^=Z1[o*90+i];h2^=Z2[o*90+i]; MG-=PMG[o*90+i]; EG-=PEG[o*90+i]; CNT[o]--; if((o&15)!==K)NK--;}
+  B[i]=v;
+  if(v){h1^=Z1[v*90+i];h2^=Z2[v*90+i]; MG+=PMG[v*90+i]; EG+=PEG[v*90+i]; CNT[v]++; if((v&15)!==K)NK++;}}
+function gen(s,cap,o){
+  for(let i=0;i<90;i++){const p=B[i]; if(!p||(p>>4)!==s)continue; const k=p&15,t=MT[p]; if(!t)continue; const fi=i<<7;
+    switch(t){
+    case K:{const L=KM[s][i]; for(let j=0;j<L.length;j++){const q=B[L[j]]; if(q?(q>>4)!==s:!cap)MV[o++]=fi|L[j];} break;}
+    case A:{const L=k===A?ADA[i]:ADP[s][i]; for(let j=0;j<L.length;j++){const q=B[L[j]]; if(q?(q>>4)!==s:!cap)MV[o++]=fi|L[j];} break;}
+    case E:{const L=k===E?ELA[i]:ELO[s][i]; for(let j=0;j<L.length;j+=2){if(B[L[j+1]])continue; const q=B[L[j]]; if(q?(q>>4)!==s:!cap)MV[o++]=fi|L[j];} break;}
+    case H:{const L=HO[i]; for(let j=0;j<L.length;j+=2){if(B[L[j+1]])continue; const q=B[L[j]]; if(q?(q>>4)!==s:!cap)MV[o++]=fi|L[j];} break;}
+    case R:{for(let d=0;d<4;d++){const L=RAY[i*4+d]; for(let j=0;j<L.length;j++){const q=B[L[j]]; if(q){if((q>>4)!==s)MV[o++]=fi|L[j]; break;} if(!cap)MV[o++]=fi|L[j];}} break;}
+    case C:{for(let d=0;d<4;d++){const L=RAY[i*4+d]; let j=0; for(;j<L.length;j++){if(B[L[j]])break; if(!cap)MV[o++]=fi|L[j];}
+        for(j++;j<L.length;j++){const q=B[L[j]]; if(q){if((q>>4)!==s)MV[o++]=fi|L[j]; break;}}} break;}
+    case P:{const f=PF[s][i]; if(f>=0){const q=B[f]; if(q?(q>>4)!==s:!cap)MV[o++]=fi|f;}
+        const L=PSD[s][i]; for(let j=0;j<L.length;j++){const q=B[L[j]]; if(q?(q>>4)!==s:!cap)MV[o++]=fi|L[j];} break;}
+    }
+  }
+  return o;
+}
+function attacked(i,by){
+  for(let d=0;d<4;d++){const L=RAY[i*4+d]; let j=0;
+    for(;j<L.length;j++){const q=B[L[j]]; if(q){ if((q>>4)===by){const t=MT[q]; if(t===R||(t===K&&d<2))return true;} break;}}
+    for(j++;j<L.length;j++){const q=B[L[j]]; if(q){ if((q>>4)===by&&MT[q]===C)return true; break;}}}
+  let L=HA[i]; for(let j=0;j<L.length;j+=2){const q=B[L[j]]; if(q&&(q>>4)===by&&MT[q]===H&&!B[L[j+1]])return true;}
+  L=PAT[by][i]; for(let j=0;j<L.length;j++){const q=B[L[j]]; if(q&&(q>>4)===by&&MT[q]===P)return true;}
+  L=ADA[i]; for(let j=0;j<L.length;j++){const q=B[L[j]]; if(q&&(q>>4)===by&&MT[q]===A&&((q&15)===A||inPal(by,ROW[i],COL[i])))return true;}
+  L=ELA[i]; for(let j=0;j<L.length;j+=2){const q=B[L[j]]; if(q&&(q>>4)===by&&MT[q]===E&&!B[L[j+1]]&&((q&15)===E||ownSide(by,ROW[i])))return true;}
+  return false;
+}
+const inCheck=s=>kpos[s]>=0&&attacked(kpos[s],1-s);
+function make(m){const f=m>>7,t=m&127,p=B[f],q=B[t]; setSq(t,(p&15)>=10?((p&16)|UNK):p); setSq(f,0); h1^=ZS1;h2^=ZS2; if((p&15)===K)kpos[p>>4]=t; else if((q&15)===K)kpos[q>>4]=-1; return (p<<8)|q;}
+function unmake(m,u){const f=m>>7,t=m&127,p=u>>8,q=u&255; setSq(f,p); setSq(t,q); h1^=ZS1;h2^=ZS2; if((p&15)===K)kpos[p>>4]=f; else if((q&15)===K)kpos[q>>4]=t;}
+function pst(k,s,i,eg){
+  const r=ROW[i],c=COL[i],adv=s===0?9-r:r,cd=c>4?c-4:4-c;
+  switch(k){
+    case K:return -4*adv-(c!==4?1:0);
+    case A:return 22; case E:return 24;
+    case H:{let v=eg?46:40; if(adv>=5){v+=6; if(adv>=6&&adv<=8&&cd<=2)v+=8;} if(cd===4)v-=6; if(adv===0)v-=4; return v;}
+    case R:{let v=90; if(adv>=5)v+=6; if(adv===8)v+=3; if(adv<=1&&cd>=3)v-=4; if(cd===4&&adv<=4)v-=2; return v;}
+    case C:{let v=eg?39:45; if(c===4&&adv<=3)v+=5; if(adv===9)v+=4; if(adv>=6&&cd<=1)v+=3; return v;}
+    case P:{if(adv<=4)return 10+(c===4?2:0); let v=eg?26:20; if(adv>=6&&adv<=8&&cd<=2)v+=10; else if(adv>=6)v+=4; if(adv===9)v-=12; return v;}
+  }
+  return 0;
+}
+function buildPST(){
+  for(let p=0;p<32;p++){const s=p>>4,k=p&15; for(let i=0;i<90;i++){let mg=0,eg=0;
+    if(k>=1&&k<=7){mg=pst(k,s,i,false); eg=pst(k,s,i,true);} else if(k>=9){mg=eg=HV[s];}
+    PMG[p*90+i]=s?-mg:mg; PEG[p*90+i]=s?-eg:eg;}}
+}
+function evaluate(s){
+  const ph=NK>=24?16:NK<=8?0:NK-8;
+  let sc=((MG*ph+EG*(16-ph))/16)|0;
+  const kd0=CNT[A]+CNT[E]+CNT[8+A]+CNT[8+E], kd1=CNT[16+A]+CNT[16+E]+CNT[24+A]+CNT[24+E];
+  sc+=(kd0<2?-(2-kd0)*8:0)-(kd1<2?-(2-kd1)*8:0);
+  return (s===0?sc:-sc)+4;
+}
+function vicVal(q){const k=q&15; return k>=9?30:(k===K?1000:BV[k]);}
+function attVal(p){const k=p&15; return k>=9?30:(k===K?5:BV[k]);}
+function qs(s,alpha,beta,qd){
+  if((++nodes&4095)===0&&Date.now()>deadline)throw STOP;
+  const st=evaluate(s); if(st>=beta)return st; if(st>alpha)alpha=st; if(qd>=8)return st;
+  const a=sp, e=gen(s,true,a); sp=e;
+  for(let j=a;j<e;j++){const m=MV[j]; SC[j]=vicVal(B[m&127])*16-attVal(B[m>>7]);}
+  for(let j=a;j<e;j++){
+    let bi=j; for(let x=j+1;x<e;x++)if(SC[x]>SC[bi])bi=x;
+    const m=MV[bi]; if(bi!==j){MV[bi]=MV[j];MV[j]=m;const t=SC[bi];SC[bi]=SC[j];SC[j]=t;}
+    const q=B[m&127]; if((q&15)===K){sp=a;return MATE-1;}
+    if(st+vicVal(q)+20<alpha)continue;
+    const u=make(m); const v=-qs(1-s,-beta,-alpha,qd+1); unmake(m,u);
+    if(v>=beta){sp=a;return v;} if(v>alpha)alpha=v;}
+  sp=a; return alpha;
+}
+function hasMajor(s){const o=s<<4; return CNT[o+R]+CNT[o+H]+CNT[o+C]>0||CNT[o+8+R]+CNT[o+8+H]+CNT[o+8+C]+CNT[o+10]+CNT[o+11]+CNT[o+15]>=3;}
+const LMR=[]; for(let d=0;d<64;d++){LMR.push(new Int8Array(64)); for(let n=1;n<64;n++)LMR[d][n]=d<3?0:Math.max(0,Math.floor(0.6+Math.log(d)*Math.log(n)/2.4));}
+function ttStore(ti,depth,v,flag,m,ply){if(v>MATE-500)v+=ply; else if(v<-MATE+500)v-=ply; ttK[ti]=h2; ttD[ti]=depth; ttS[ti]=v; ttM[ti]=m; ttF[ti]=flag;}
+function search(s,depth,alpha,beta,ply,nullOk){
+  if((++nodes&4095)===0&&Date.now()>deadline)throw STOP;
+  const chk=inCheck(s);
+  const sn=BASE+ply; stH1[sn]=h1; stH2[sn]=h2; stChk[sn]=chk?1:0; stBar[sn]=nullOk?stBar[sn-1]:sn;
+  const rs=repScore(sn); if(rs!==null)return rs;
+  if(chk&&ply<40)depth++;
+  if(depth<=0)return qs(s,alpha,beta,0);
+  const pvN=beta-alpha>1;
+  const ti=h1&TM; let ttMove=0;
+  if(ttF[ti]&&ttK[ti]===h2){ttMove=ttM[ti];
+    if(ttD[ti]>=depth&&!pvN){let v=ttS[ti]; const f=ttF[ti]; if(v>MATE-500)v-=ply; else if(v<-MATE+500)v+=ply;
+      if(f===1)return v; if(f===2&&v>=beta)return v; if(f===3&&v<=alpha)return v;}}
+  const ev=chk?-INF:evaluate(s);
+  if(!pvN&&!chk&&depth<=3&&beta>-MATE+500&&beta<MATE-500&&ev-RFM*depth>=beta)return ev;
+  if(!pvN&&nullOk&&!chk&&depth>=3&&ev>=beta&&beta<MATE-500&&hasMajor(s)){
+    const Rn=depth>=7?3:2;
+    h1^=ZS1;h2^=ZS2; let v; try{v=-search(1-s,depth-1-Rn,-beta,-beta+1,ply+1,false);}finally{h1^=ZS1;h2^=ZS2;}
+    if(v>=beta)return v>MATE-500?beta:v;}
+  const a=sp, e=gen(s,false,a); sp=e;
+  const kk1=k1[ply],kk2=k2[ply];
+  for(let j=a;j<e;j++){const m=MV[j],q=B[m&127];
+    SC[j]=m===ttMove?1e8:q?1e7+vicVal(q)*16-attVal(B[m>>7]):m===kk1?9e6:m===kk2?8e6:hist[m];}
+  let best=-INF,bestM=0,n=0; const a0=alpha;
+  const fut=!pvN&&!chk&&depth<=2&&alpha>-MATE+500&&ev+FM*depth<=alpha;
+  for(let j=a;j<e;j++){
+    let bi=j; for(let x=j+1;x<e;x++)if(SC[x]>SC[bi])bi=x;
+    const m=MV[bi]; if(bi!==j){MV[bi]=MV[j];MV[j]=m;const t=SC[bi];SC[bi]=SC[j];SC[j]=t;}
+    const u=make(m); if(inCheck(s)){unmake(m,u);continue;} n++;
+    const cap=(u&255)!==0, hid=(u>>8&15)>=10, quiet=!cap&&!hid&&m!==kk1&&m!==kk2&&m!==ttMove;
+    let gives=false;
+    if(quiet&&!chk&&n>1&&(fut||depth>=3)){gives=inCheck(1-s);
+      if(fut&&!gives){unmake(m,u); if(ev+FM*depth>best)best=ev+FM*depth; continue;}}
+    let v;
+    if(n===1)v=-search(1-s,depth-1,-beta,-alpha,ply+1,true);
+    else{
+      let red=0; if(quiet&&!chk&&!gives&&depth>=3){red=LMR[depth<63?depth:63][n<63?n:63]; if(pvN&&red>0)red--; if(red>depth-2)red=depth-2;}
+      v=-search(1-s,depth-1-red,-alpha-1,-alpha,ply+1,true);
+      if(v>alpha&&red)v=-search(1-s,depth-1,-alpha-1,-alpha,ply+1,true);
+      if(v>alpha&&v<beta&&pvN)v=-search(1-s,depth-1,-beta,-alpha,ply+1,true);
+    }
+    unmake(m,u);
+    if(v>best){best=v;bestM=m;}
+    if(v>alpha)alpha=v;
+    if(alpha>=beta){ if(!cap){if(kk1!==m){k2[ply]=kk1;k1[ply]=m;} hist[m]+=depth*depth; if(hist[m]>1e6)for(let x=0;x<hist.length;x++)hist[x]>>=1;} break;}
+  }
+  sp=a;
+  if(!n)return -MATE+ply;
+  ttStore(ti,depth,best,best<=a0?3:best>=beta?2:1,bestM,ply);
+  return best;
+}
+let RFM=30,FM=35,HMARG=40;
 // A repeated position: whoever gave check on every move of the cycle loses (perpetual check); otherwise it is a draw.
 function repScore(n){
   for(let j=n-4;j>=stBar[n];j-=2){
@@ -458,129 +617,7 @@ function repScore(n){
   return null;
 }
 function hashOf(bd){let a=0,b=0; for(let i=0;i<90;i++){const v=bd[i]; if(v){a^=Z1[v*90+i];b^=Z2[v*90+i];}} return [a,b];}
-const mtype=k=>k<=7?k:(k>=10?k-8:0);
-const on=(r,c)=>r>=0&&r<10&&c>=0&&c<9;
-const inPal=(s,r,c)=>c>=3&&c<=5&&(s===0?r>=7:r<=2);
-const ownSide=(s,r)=>s===0?r>=5:r<=4;
-const crossed=(s,r)=>s===0?r<=4:r>=5;
-const D4=[[1,0],[-1,0],[0,1],[0,-1]],DG=[[1,1],[1,-1],[-1,1],[-1,-1]],HM=[[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[1,-2],[-1,2],[1,2]];
-function setSq(i,v){const o=B[i]; if(o){h1^=Z1[o*90+i];h2^=Z2[o*90+i];} B[i]=v; if(v){h1^=Z1[v*90+i];h2^=Z2[v*90+i];}}
-function gen(s,cap,out){
-  for(let i=0;i<90;i++){const p=B[i]; if(!p||(p>>4)!==s)continue; const k=p&15,t=mtype(k); if(!t)continue;
-    const r=ROW[i],c=COL[i],fr=(k===A||k===E);
-    const add=(tr,tc)=>{const j=tr*9+tc,q=B[j]; if(q){if((q>>4)===s)return;} else if(cap)return; out.push((i<<7)|j);};
-    if(t===K){for(const[dr,dc]of D4){const tr=r+dr,tc=c+dc; if(on(tr,tc)&&inPal(s,tr,tc))add(tr,tc);}}
-    else if(t===A){for(const[dr,dc]of DG){const tr=r+dr,tc=c+dc; if(on(tr,tc)&&(fr||inPal(s,tr,tc)))add(tr,tc);}}
-    else if(t===E){for(const[dr,dc]of DG){const tr=r+2*dr,tc=c+2*dc; if(!on(tr,tc)||B[(r+dr)*9+c+dc])continue; if(fr||ownSide(s,tr))add(tr,tc);}}
-    else if(t===H){for(const[dr,dc]of HM){const tr=r+dr,tc=c+dc; if(!on(tr,tc))continue; const lr=(dr===2||dr===-2)?r+dr/2:r, lc=(dr===2||dr===-2)?c:c+dc/2; if(!B[lr*9+lc])add(tr,tc);}}
-    else if(t===R){for(const[dr,dc]of D4){let tr=r+dr,tc=c+dc; while(on(tr,tc)){const q=B[tr*9+tc]; if(q){if((q>>4)!==s)add(tr,tc);break;} if(!cap)add(tr,tc); tr+=dr;tc+=dc;}}}
-    else if(t===C){for(const[dr,dc]of D4){let tr=r+dr,tc=c+dc,scr=false; while(on(tr,tc)){const q=B[tr*9+tc]; if(!scr){if(q)scr=true; else if(!cap)add(tr,tc);} else if(q){if((q>>4)!==s)add(tr,tc);break;} tr+=dr;tc+=dc;}}}
-    else if(t===P){const f=s===0?-1:1; if(on(r+f,c))add(r+f,c); if(crossed(s,r)){if(c>0)add(r,c-1); if(c<8)add(r,c+1);}}
-  }
-}
-function attacked(i,by){
-  const r=ROW[i],c=COL[i];
-  for(const[dr,dc]of D4){let tr=r+dr,tc=c+dc,scr=false;
-    while(on(tr,tc)){const q=B[tr*9+tc];
-      if(q){ if(!scr){ if((q>>4)===by){const t=mtype(q&15); if(t===R||(t===K&&dc===0))return true;} scr=true; }
-             else { if((q>>4)===by&&mtype(q&15)===C)return true; break; } }
-      tr+=dr;tc+=dc;}}
-  for(const[mr,mc]of HM){const hr=r-mr,hc=c-mc; if(!on(hr,hc))continue; const q=B[hr*9+hc]; if(!q||(q>>4)!==by||mtype(q&15)!==H)continue;
-    const lr=(mr===2||mr===-2)?hr+mr/2:hr, lc=(mr===2||mr===-2)?hc:hc+mc/2; if(!B[lr*9+lc])return true;}
-  const f=by===0?-1:1;
-  if(on(r-f,c)){const q=B[(r-f)*9+c]; if(q&&(q>>4)===by&&mtype(q&15)===P)return true;}
-  for(const dc of[-1,1]){if(!on(r,c+dc))continue; const q=B[r*9+c+dc]; if(q&&(q>>4)===by&&mtype(q&15)===P&&crossed(by,r))return true;}
-  for(const[dr,dc]of DG){
-    const a=on(r+dr,c+dc)?B[(r+dr)*9+c+dc]:0;
-    if(a&&(a>>4)===by&&mtype(a&15)===A&&((a&15)===A||inPal(by,r,c)))return true;
-    const tr=r+2*dr,tc=c+2*dc; if(on(tr,tc)&&!a){const e=B[tr*9+tc]; if(e&&(e>>4)===by&&mtype(e&15)===E&&((e&15)===E||ownSide(by,r)))return true;}
-  }
-  return false;
-}
-const inCheck=s=>attacked(kpos[s],1-s);
-// A face-down piece that moves inside the search gets one face from the pieces its side still has
-// hidden, picked by the position hash so the same position always gets the same face. Before, the
-// flipped piece became a dead piece that could not attack or defend, so the engine walked into danger.
-function flipTy(p,f){const pool=POOL[p>>4]; let tot=0; for(let ty=2;ty<=7;ty++)tot+=pool[ty]||0; if(!tot)return UNK;
-  let r=((h1^Math.imul(f+1,0x9E3779B1))>>>0)%tot, ty=2; for(;ty<=7;ty++){r-=pool[ty]||0; if(r<0)break;} return ty;}
-function make(m){const f=m>>7,t=m&127,p=B[f],q=B[t]; setSq(t,(p&15)>=10?((p&16)|flipTy(p,f)):p); setSq(f,0); h1^=ZS1;h2^=ZS2; if((p&15)===K)kpos[p>>4]=t; return (p<<8)|q;}
-function unmake(m,u){const f=m>>7,t=m&127,p=u>>8,q=u&255; setSq(f,p); setSq(t,q); h1^=ZS1;h2^=ZS2; if((p&15)===K)kpos[p>>4]=f;}
-function pst(k,s,i,eg){
-  const r=ROW[i],c=COL[i],adv=s===0?9-r:r,cd=c>4?c-4:4-c;
-  switch(k){
-    case K:return -4*adv-(c!==4?1:0);
-    case A:return 22; case E:return 24;
-    case H:{let v=eg?46:40; if(adv>=5){v+=6; if(adv>=6&&adv<=8&&cd<=2)v+=8;} if(cd===4)v-=6; if(adv===0)v-=4; return v;}
-    case R:{let v=90; if(adv>=5)v+=6; if(adv===8)v+=3; if(adv<=1&&cd>=3)v-=4; if(cd===4&&adv<=4)v-=2; return v;}
-    case C:{let v=eg?39:45; if(c===4&&adv<=3)v+=5; if(adv===9)v+=4; if(adv>=6&&cd<=1)v+=3; return v;}
-    case P:{if(adv<=4)return 10+(c===4?2:0); let v=eg?26:20; if(adv>=6&&adv<=8&&cd<=2)v+=10; else if(adv>=6)v+=4; if(adv===9)v-=12; return v;}
-  }
-  return 0;
-}
-function evaluate(s){
-  let cnt=0; for(let i=0;i<90;i++){const p=B[i]; if(p&&(p&15)!==K)cnt++;}
-  const eg=cnt<=12; let sc=0, kd=[0,0];
-  for(let i=0;i<90;i++){const p=B[i]; if(!p)continue; const sd=p>>4,k=p&15;
-    let v=k>=9?HV[sd]:pst(k,sd,i,eg);
-    if(k===A||k===E||(k>=10&&(k-8===A||k-8===E)))kd[sd]++;
-    sc+=sd===0?v:-v;}
-  // a palace with no defenders is fragile against rooks/horses
-  sc+=(kd[0]<2?-(2-kd[0])*8:0)-(kd[1]<2?-(2-kd[1])*8:0);
-  return (s===0?sc:-sc)+4;
-}
-function vicVal(q){const k=q&15; return k>=9?30:(k===K?1000:BV[k]);}
-function attVal(p){const k=p&15; return k>=9?30:(k===K?5:BV[k]);}
-function qs(s,alpha,beta,qd){
-  if((++nodes&4095)===0&&Date.now()>deadline)throw STOP;
-  const st=evaluate(s); if(st>=beta)return st; if(st>alpha)alpha=st; if(qd>=8)return st;
-  const ms=[]; gen(s,true,ms);
-  const sc=ms.map(m=>vicVal(B[m&127])*16-attVal(B[m>>7]));
-  const idx=ms.map((_,i)=>i).sort((a,b)=>sc[b]-sc[a]);
-  for(const j of idx){const m=ms[j],q=B[m&127]; if((q&15)===K)return MATE-1;
-    if(st+vicVal(q)+20<alpha)continue;
-    const u=make(m); const v=-qs(1-s,-beta,-alpha,qd+1); unmake(m,u);
-    if(v>=beta)return v; if(v>alpha)alpha=v;}
-  return alpha;
-}
-function hasMajor(s){let hidden=0; for(let i=0;i<90;i++){const p=B[i]; if(!p||(p>>4)!==s)continue; const k=p&15; if(k===R||k===H||k===C)return true; if(k>=10)hidden++;} return hidden>=3;}
-function search(s,depth,alpha,beta,ply,nullOk){
-  if((++nodes&4095)===0&&Date.now()>deadline)throw STOP;
-  const chk=inCheck(s);
-  const sn=BASE+ply; stH1[sn]=h1; stH2[sn]=h2; stChk[sn]=chk?1:0; stBar[sn]=nullOk?stBar[sn-1]:sn;
-  const rs=repScore(sn); if(rs!==null)return rs;
-  if(chk&&ply<40)depth++;
-  if(depth<=0)return qs(s,alpha,beta,0);
-  const ti=h1&TM; let ttMove=0;
-  if(ttF[ti]&&ttK[ti]===h2){ttMove=ttM[ti];
-    if(ttD[ti]>=depth){const v=ttS[ti],f=ttF[ti]; if(f===1)return v; if(f===2&&v>=beta)return v; if(f===3&&v<=alpha)return v;}}
-  if(nullOk&&!chk&&depth>=3&&beta<MATE-500&&hasMajor(s)){
-    h1^=ZS1;h2^=ZS2; let v; try{v=-search(1-s,depth-3,-beta,-beta+1,ply+1,false);}finally{h1^=ZS1;h2^=ZS2;}
-    if(v>=beta)return beta;}
-  const ms=[]; gen(s,false,ms);
-  const sc=new Array(ms.length);
-  for(let j=0;j<ms.length;j++){const m=ms[j],q=B[m&127];
-    sc[j]=m===ttMove?1e8:q?1e7+vicVal(q)*16-attVal(B[m>>7]):m===k1[ply]?9e6:m===k2[ply]?8e6:hist[m];}
-  const idx=ms.map((_,i)=>i).sort((a,b)=>sc[b]-sc[a]);
-  let best=-INF,bestM=0,n=0; const a0=alpha;
-  for(const j of idx){const m=ms[j];
-    const u=make(m); if(inCheck(s)){unmake(m,u);continue;} n++;
-    let v;
-    if(n===1)v=-search(1-s,depth-1,-beta,-alpha,ply+1,true);
-    else{
-      const quiet=!(u&255)&&!chk;
-      const red=(quiet&&depth>=3&&n>4)?1:0;
-      v=-search(1-s,depth-1-red,-alpha-1,-alpha,ply+1,true);
-      if(v>alpha&&(red||v<beta))v=-search(1-s,depth-1,-beta,-alpha,ply+1,true);
-    }
-    unmake(m,u);
-    if(v>best){best=v;bestM=m;}
-    if(v>alpha)alpha=v;
-    if(alpha>=beta){ if(!(u&255)){if(k1[ply]!==m){k2[ply]=k1[ply];k1[ply]=m;} hist[m]+=depth*depth;} break;}
-  }
-  if(!n)return -MATE+ply;
-  ttK[ti]=h2; ttD[ti]=depth; ttS[ti]=best; ttM[ti]=bestM; ttF[ti]=best<=a0?3:best>=beta?2:1;
-  return best;
-}
+function legalMoves(s){const e=gen(s,false,sp),out=[]; for(let j=sp;j<e;j++){const m=MV[j],u=make(m); if(!inCheck(s))out.push(m); unmake(m,u);} return out;}
 // Principal variation after root move m: follow TT best moves, stop after a face-down piece moves (its face is unknown).
 function pvOf(m,s){
   const line=[m], und=[]; let side=s, mv=m;
@@ -588,51 +625,76 @@ function pvOf(m,s){
     const hidden=(B[mv>>7]&15)>=10, u=make(mv); und.push([mv,u]); side=1-side;
     if(hidden||k===11)break;
     const ti=h1&TM; if(!(ttF[ti]&&ttK[ti]===h2))break; const nm=ttM[ti]; if(!nm)break;
-    const ms=[]; gen(side,false,ms); if(!ms.includes(nm))break;
-    const u2=make(nm); const bad=inCheck(side); unmake(nm,u2); if(bad)break;
+    if(!legalMoves(side).includes(nm))break;
     line.push(nm); mv=nm;
   }
   for(let k=und.length-1;k>=0;k--)unmake(und[k][0],und[k][1]);
   return line;
 }
+// Value of one root move searched with window (lo,hi). A face-down piece is tried as every face it may turn out to be.
+function rootMove(x,s,depth,lo,hi,choose){
+  const m=x.m,p=B[m>>7],t=m&127; sp=0;
+  if((p&15)>=10){const pool=POOL[p>>4]; const tys=[]; for(let ty=2;ty<=7;ty++)if(pool[ty])tys.push(ty);
+    if(!tys.length){const u=make(m); try{return -search(1-s,depth-1,-hi,-lo,1,true);}finally{unmake(m,u);}}
+    const one=ty=>{return (a,b)=>{const u=make(m); setSq(t,(p&16)|ty); sp=0; try{return -search(1-s,depth-1,-b,-a,1,true);}finally{setSq(t,(p&16)|UNK); unmake(m,u);}};};
+    if(choose){tys.sort((a,b)=>(x.tv[b]||0)-(x.tv[a]||0)); let bmax=-INF,bty=0;
+      for(const ty of tys){const a=Math.max(lo,bmax); const v=one(ty)(a,hi); if(v>bmax){bmax=v;bty=ty;} x.tv[ty]=v;}
+      x.ty=bty; return bmax;}
+    let sum=0,cnt=0,bmax=-INF,bty=0,tot=0; for(const ty of tys)tot+=pool[ty];
+    tys.sort((a,b)=>pool[b]-pool[a]);
+    for(let k=0;k<tys.length;k++){const ty=tys[k]; const v=asp(one(ty),x.tv[ty]); x.tv[ty]=v; const c=pool[ty]; sum+=c*v; cnt+=c; if(v>bmax){bmax=v;bty=ty;}
+      // stop early when even optimistic values for the faces not yet tried cannot lift the average above lo
+      if(lo>-INF&&k<tys.length-1){let opt=sum; for(let j=k+1;j<tys.length;j++){const g=x.tv[tys[j]]; if(g===undefined||Math.abs(g)>MATE-500){opt=INF;break;} opt+=pool[tys[j]]*(g+HMARG);}
+        if(opt/tot<=lo){x.ty=bty; return opt/tot;}}}
+    x.ty=bty; return sum/cnt;
+  }
+  const u=make(m); try{return -search(1-s,depth-1,-hi,-lo,1,true);}finally{unmake(m,u);}
+}
+// Search with a narrow window around a guess, widening it when the result falls outside.
+function asp(f,g){
+  if(g===undefined||Math.abs(g)>MATE-500)return f(-INF,INF);
+  let w=20,a=g-w,b=g+w;
+  for(;;){const v=f(a,b); if(v>a&&v<b)return v; w*=4; if(w>600)return f(-INF,INF);
+    if(v<=a){a=v-w;} else {b=v+w;}}
+}
 function think(d){
-  h1=0;h2=0; for(let i=0;i<90;i++){B[i]=0;} for(let i=0;i<90;i++){setSq(i,d.board[i]); const p=d.board[i]; if(p&&(p&15)===K)kpos[p>>4]=i;}
-  HV=d.hv; POOL=d.pool; const s=d.side, t0=Date.now(); deadline=t0+d.time; nodes=0;
+  HV=d.hv; POOL=d.pool; buildPST();
+  h1=0;h2=0; MG=0;EG=0;NK=0; CNT.fill(0); B.fill(0); kpos[0]=kpos[1]=-1;
+  for(let i=0;i<90;i++){setSq(i,d.board[i]); const p=d.board[i]; if(p&&(p&15)===K)kpos[p>>4]=i;}
+  const s=d.side, t0=Date.now(); deadline=t0+d.time; nodes=0; sp=0;
   ttF.fill(0); hist.fill(0); k1.fill(0); k2.fill(0);
   if(s===1){h1^=ZS1;h2^=ZS2;}
   const hs=(d.hist||[]).slice(-400); BASE=hs.length?hs.length-1:0;
   for(let k=0;k<BASE;k++){const hh=hashOf(hs[k].b), sd=((BASE-k)%2===0)?s:1-s;
     stH1[k]=hh[0]^(sd===1?ZS1:0); stH2[k]=hh[1]^(sd===1?ZS2:0); stChk[k]=hs[k].chk?1:0; stBar[k]=0;}
   stH1[BASE]=h1; stH2[BASE]=h2; stChk[BASE]=inCheck(s)?1:0; stBar[BASE]=0;
-  const ms=[]; gen(s,false,ms); const root=[];
-  for(const m of ms){const u=make(m); if(!inCheck(s))root.push({m,v:0,n:d.noise?Math.random()*d.noise:0}); unmake(m,u);}
+  const root=legalMoves(s).map(m=>({m,v:0,n:d.noise?Math.random()*d.noise:0,tv:[],ty:0}));
   if(!root.length)return {m:-1};
   if(root.length===1)return {m:root[0].m,depth:0};
-  let best=root[0].m,bestDepth=0,bestScore=0,snapV=null;
-  const vary=d.vary&&(d.ply||0)<(d.varyPly||0)?d.vary:0, full=d.noise||vary||d.analyze;
+  let best=root[0].m,bestTy=0,bestDepth=0,bestScore=0,snapV=null;
+  const vary=d.vary&&(d.ply||0)<(d.varyPly||0)?d.vary:0, K1=d.analyze?Math.max(1,d.multi||3):1;
   for(let depth=1;depth<=d.maxDepth;depth++){
-    let alpha=-INF, done=true;
+    const done=[];
+    // lowest value a move must beat to matter: the K1-th best so far, or best minus vary
+    const thr=()=>{if(done.length<K1)return -INF; const vs=done.map(x=>x.v).sort((a,b)=>b-a); let t=vs[K1-1]; if(vary)t=Math.min(t,vs[0]-vary-1); return t;};
     try{
-      for(const x of root){const m=x.m,p=B[m>>7],t=m&127; let v;
-        if((p&15)>=10){const pool=POOL[p>>4]; let sum=0,cnt=0,bmax=-INF,bty=0;
-          for(let ty=2;ty<=7;ty++){const c=pool[ty]; if(!c)continue;
-            const u=make(m); setSq(t,(p&16)|ty);
-            const lo=d.choose?Math.max(alpha,bmax):-INF;
-            let vt; try{vt=-search(1-s,depth-1,-INF,lo===-INF?INF:-lo,1,true);}finally{setSq(t,(p&16)|UNK); unmake(m,u);}
-            sum+=c*vt; cnt+=c; if(vt>bmax){bmax=vt;bty=ty;}}
-          if(cnt){v=d.choose?bmax:sum/cnt; x.ty=bty;} else {const u=make(m); try{v=-search(1-s,depth-1,-INF,INF,1,true);}finally{unmake(m,u);}}
-        } else {const u=make(m); try{v=full?-search(1-s,depth-1,-INF,INF,1,true):-search(1-s,depth-1,-INF,-alpha,1,true);}finally{unmake(m,u);}}
-        x.v=v+x.n; if(v>alpha)alpha=v;
+      for(let i=0;i<root.length;i++){const x=root[i]; let v;
+        if(i===0)v=asp((a,b)=>rootMove(x,s,depth,a,b,d.choose),depth>1?x.v-x.n:undefined);
+        else{const T=thr(); const lo=T===-INF?-INF:Math.floor(T-x.n);
+          if(lo===-INF)v=rootMove(x,s,depth,-INF,INF,d.choose);
+          else{v=rootMove(x,s,depth,lo,lo+1,d.choose); if(v>lo)v=rootMove(x,s,depth,lo,INF,d.choose);}}
+        x.v=v+x.n; done.push(x);
       }
-    }catch(e){if(e!==STOP)throw e; done=false;}
-    if(!done)break;
-    root.sort((a,b)=>b.v-a.v); best=root[0].m; bestDepth=depth; bestScore=root[0].v;
+    }catch(e){if(e!==STOP)throw e;
+      if(done.length&&done[0]===root[0]){let b=done[0]; for(const x of done)if(x.v>b.v)b=x; best=b.m; bestTy=b.ty; bestScore=b.v;}
+      break;}
+    root.sort((a,b)=>b.v-a.v); best=root[0].m; bestTy=root[0].ty; bestDepth=depth; bestScore=root[0].v;
     snapV=root.map(x=>({m:x.m,v:x.v,ty:x.ty||0}));
     if(d.analyze&&typeof postMessage==='function'){
-      const lines=root.slice(0,d.multi||3).map(x=>({m:x.m,v:x.v,pv:pvOf(x.m,s)}));
+      const lines=root.slice(0,K1).map(x=>({m:x.m,v:x.v,pv:pvOf(x.m,s)}));
       postMessage({id:d.id,info:true,depth,nodes,ms:Date.now()-t0,lines});}
     if(Math.abs(bestScore)>MATE-300)break;
-    if(!d.analyze&&Date.now()-t0>d.time*0.4)break;
+    if(!d.analyze&&Date.now()-t0>d.time*0.5)break;
   }
   // khai cuộc: bốc ngẫu nhiên trong các nước gần bằng nước tốt nhất, để mỗi ván đi một kiểu
   if(vary&&snapV&&Math.abs(bestScore)<MATE-300){
@@ -641,7 +703,7 @@ function think(d){
       let r=Math.random()*tw, pick=cand[0]; for(let i=0;i<cand.length;i++){r-=w[i]; if(r<=0){pick=cand[i];break;}}
       return {m:pick.m,ty:pick.ty,depth:bestDepth,score:pick.v,nodes};}
   }
-  return {m:best,ty:(root.find(x=>x.m===best)||{}).ty||0,depth:bestDepth,score:bestScore,nodes};
+  return {m:best,ty:bestTy||0,depth:bestDepth,score:bestScore,nodes};
 }
 onmessage=e=>{postMessage({id:e.data.id,...think(e.data)});};
 </script>

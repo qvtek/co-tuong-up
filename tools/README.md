@@ -19,3 +19,8 @@ Mỗi mục trong sổ là `[nước, điểm]`, điểm tính cho bên đang đ
 - `node openings.js eng.js eng2.js <ms> <số giây> out.jsonl` rồi `python3 otally.py 'out*.jsonl'`: cùng một bộ xáo quân, ép Đỏ mở bằng từng nước trong danh sách `OPEN`, so tỉ lệ thắng.
 - Ngày 17/12: 55 bộ quân, 300–400 ms mỗi nước. Tốt 3 tiến 1: 55%, Tốt 5 tiến 1: 54%, Pháo tiến 3: 50%, Pháo tiến 4: 48%, Tốt 7 tiến 1: 41%. Sai số khoảng ±7%, nên coi như ngang nhau. Thế khởi đầu trong sổ được sửa tay thành 7 nước này (cả bản đối xứng), điểm bằng 0, máy bốc ngẫu nhiên.
 - Hai cách sửa engine đã thử và đều thua bản cũ: chia bài ngẫu nhiên cho quân úp rồi tính như cờ thường (5–57), cho quân lật trong lúc tính một mặt cố định theo hash (10–62). Bản cũ đánh với chính nó ra 11–13, nên cách đo không sai.
+
+## Đấu engine theo luật đầy đủ (`selfplay.js`)
+
+- `node selfplay.js A.js B.js <số ván> <ms mỗi nước> <seed>`: đánh tới khi chiếu bí, hết nước, lặp 3 lần (xử chiếu dai đúng luật) hoặc 300 nước thì hoà. Chạy 4 tiến trình với seed khác nhau rồi cộng lại.
+- Ngày 17/12, engine viết lại (bảng tính sẵn, PVS, LMR, bỏ sớm khi lật quân): 100 ms mỗi nước thắng bản cũ 65%, 500 ms thắng 33–12 hoà 3, nhanh gấp khoảng 12 lần. Thắng bản có `flipTy` (lật quân trong cây theo hash) 88–11, nên bản đó bị thay luôn. Thử thêm an toàn tướng theo lực tấn công của đối phương thì thua 47%, nên bỏ.
