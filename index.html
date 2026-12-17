@@ -141,7 +141,7 @@ details ul{padding-left:18px;margin:8px 0 0;display:grid;gap:4px;max-width:60ch}
 /* toolbar, nav, pool */
 button:has(>svg){display:inline-flex;align-items:center;justify-content:center;gap:6px}
 svg[viewBox="0 0 24 24"]{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.toolbar{position:relative;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.toolbar{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-bottom:8px}
 .snap{position:fixed;inset:0;z-index:60;background:#000;display:grid;place-items:center;overflow:hidden;touch-action:none}
 .snap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .snap.region video,.snap.cam #snapCv,.snap.region .snapGuide,.snap.cam #snapAll,.snap.region #snapShoot{display:none}
@@ -157,7 +157,6 @@ svg[viewBox="0 0 24 24"]{width:22px;height:22px;fill:none;stroke:currentColor;st
 #scanCv{display:block;touch-action:none;cursor:crosshair}
 .toolbar button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px}
 .toolbar button span{font-size:10.5px;font-weight:600;color:var(--muted);line-height:1.15;text-align:center;max-width:100%}
-.toolbar .lbl{font-family:var(--f-han);font-size:19px;line-height:22px;height:22px}
 svg.lap{stroke:none} .lapBody{fill:#3a3f3c} .lapScr.b{fill:#0d0f0e} .lapScr.r{fill:#d0201a}
 :root[data-theme="dark"] .lapBody{fill:#8b948f}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .lapBody{fill:#8b948f}}
@@ -249,7 +248,6 @@ body.desk{overflow:hidden}
 .desk .toolbar button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .desk .toolbar button span{display:none}
 .desk .toolbar svg{width:30px;height:30px}
-.desk .toolbar .lbl{font-size:26px;line-height:30px;height:30px}
 .desk #tbAn[aria-pressed="true"]{background:transparent;box-shadow:none}
 .desk .toolbar svg.lap{width:38px;height:38px}
 .desk .lapBtn{margin:4px 14%;border-radius:10px!important;border:2px solid transparent!important}
@@ -300,7 +298,6 @@ body.desk{overflow:hidden}
         <button type="button" id="tbAn" class="tg" aria-pressed="false" title="Phân tích thế cờ"><svg viewBox="0 0 24 24" aria-hidden="true" ><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Phân tích</span></button>
         <button type="button" id="tbHint" title="Máy đi giùm một nước"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M13 2L5 13.5h6L10 22l9-11.5h-6z"/></svg><span>Đi giùm</span></button>
         <button type="button" id="tbFlip" title="Xoay bàn"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg><span>Xoay bàn</span></button>
-        <button type="button" id="tbLabel" title="Đổi chữ trên quân"><b class="lbl" id="lblIco">字</b><span>Chữ</span></button>
         <button type="button" id="tbShot" title="Quét bàn cờ: chụp màn hình hoặc chụp bằng camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Quét</span></button>
         <input type="file" id="scanCam" accept="image/*" capture="environment" hidden><input type="file" id="scanFile" accept="image/*" hidden>
       </nav>
@@ -823,7 +820,7 @@ function loadCfg(){
   try{const o=JSON.parse(localStorage.getItem('ctu-cfg')||'null');
     if(o){if(['r','b','both','none'].includes(o.ai))cfg.ai=o.ai; if([1,2,3,4].includes(o.level))cfg.level=o.level;
       if(o.time)cfg.time=String(o.time); if(o.anTime)cfg.anTime=+o.anTime; if(o.reveal==='choose'||o.reveal==='auto')cfg.reveal=o.reveal;
-      if(o.label==='vn'||o.label==='han')label=o.label;}}catch(e){}
+}}catch(e){}
   syncSide();
 }
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -1324,7 +1321,7 @@ function openDrawer(){$('drawer').hidden=false; $('drawerClose').focus();}
 function closeDrawer(){$('drawer').hidden=true;}
 function syncControls(){
   $('aiSel').value=cfg.ai; $('level').value=cfg.level; $('timeSel').value=cfg.time; $('anTime').value=String(cfg.anTime);
-  $('reveal').value=cfg.reveal; $('sound').value=SND.mode; $('lblIco').textContent=label==='han'?'字':'Aa';
+  $('reveal').value=cfg.reveal; $('sound').value=SND.mode;
 }
 function setAI(ai){
   const was=G.turn; cfg.ai=ai; syncSide(); saveCfg(); syncControls();
@@ -1617,7 +1614,6 @@ $('tbShot').onclick=startCapture;
 for(const id of['scanCam','scanFile'])$(id).onchange=e=>{const f=e.target.files[0]; e.target.value=''; if(f)openScan(f);};
 document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>/^image\//.test(f.type)); if(f&&$('modal').hidden){e.preventDefault(); openScan(f);}});
 $('tbFlip').onclick=()=>{flip=!flip; render(true);};
-$('tbLabel').onclick=()=>{label=label==='han'?'vn':'han'; saveCfg(); syncControls(); if(SU.on)buildPalette(); render(true);};
 $('navPrev').onclick=()=>{if(view==null){if(G.hist.length)goView(G.hist.length-1);} else if(view>0)goView(view-1);};
 $('navNext').onclick=()=>{if(view!=null)goView(view+1);};
 $('reviewLive').onclick=()=>goView(null);
@@ -1663,7 +1659,7 @@ applyDesk();
 loadCfg(); setTab('log');
 function start(data){
   if(data&&data.G){G=data.G; if(!G.pos)G.pos=[]; Object.assign(cfg,data.cfg||{}); if(!['r','b','both','none'].includes(cfg.ai))cfg.ai=cfg.side==='b'?'r':'b'; syncSide();
-    flip=!!data.flip; if(data.label)label=data.label;
+    flip=!!data.flip;
     uid=1+Math.max(0,...G.B.filter(Boolean).map(p=>p.id)); if(!G.pos.length)G.pos.push(posEntry()); syncControls(); drawGrid(); render(true); maybeAI();}
   else{syncControls(); newGame();}
 }
