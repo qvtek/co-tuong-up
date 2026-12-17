@@ -43,6 +43,7 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 - Sổ là kết quả engine phân tích sâu 115 thế cờ đầu ván (thế khởi đầu, nước đầu của Đỏ, nước trả lời của Đen, nhân với các kiểu lật quân), cộng bản đối xứng trái phải. Không còn dùng thống kê ván tự đánh vì ván tự đánh nhanh đi lung tung, sổ ra kém.
 - Mỗi mục có dạng `[nước, điểm]`, điểm tính cho bên đang đi (1 Tốt = 10). `BOOK_GAMES` giờ là số thế cờ đã phân tích.
 - Ở mức Khó và Cao thủ, máy đi theo sổ (`bookMove`), bốc ngẫu nhiên trong các nước lệch không quá `LEVELS[x].book` điểm. Kiểu lật Tự chọn thì không dùng sổ.
+- Riêng thế khởi đầu: sửa tay thành 7 nước mở ngang nhau (Tốt 3/5/7 tiến 1, Pháo tiến 3, Pháo tiến 4), điểm 0, vì đánh thử 55 ván mỗi nước thì tỉ lệ thắng ngang nhau. Điểm engine tự chấm ở đầu ván không đáng tin, muốn đổi sổ thì kiểm bằng ván đấu (`tools/openings.js`).
 - Script nằm trong `tools/`, cách chạy xem `tools/README.md`.
 
 ## Quy trình làm việc

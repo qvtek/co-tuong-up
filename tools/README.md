@@ -10,3 +10,12 @@ Sổ khai cuộc là kết quả engine phân tích sâu các thế cờ đầu 
 3. `node build_book.js ../index.html stage0.json stage1.json stage2.json` để thay nội dung giữa các dấu `/*BOOK*/`. Thế cờ đối xứng trái phải được thêm tự động.
 
 Mỗi mục trong sổ là `[nước, điểm]`, điểm tính cho bên đang đi (1 Tốt = 10). Ở mức Khó và Cao thủ, máy chọn ngẫu nhiên trong các nước của sổ lệch không quá `book` điểm so với nước tốt nhất (xem `LEVELS`).
+
+## Kiểm tra bằng ván đấu thật
+
+Điểm engine tự chấm ở đầu ván không đáng tin (bản cũ chấm Pháo tiến 4 hơn hẳn 2 Tốt, đánh ra thì ngang). Nên kiểm bằng ván đấu:
+
+- `node match.js A.js B.js <ms mỗi nước> <số giây> out.jsonl` rồi `python3 otally.py`-kiểu tally: hai bản engine đánh với nhau, mỗi bộ xáo quân đánh 2 ván đổi màu. Ván xử thắng khi một bên hơn từ 1 Xe trở lên suốt 6 nước.
+- `node openings.js eng.js eng2.js <ms> <số giây> out.jsonl` rồi `python3 otally.py 'out*.jsonl'`: cùng một bộ xáo quân, ép Đỏ mở bằng từng nước trong danh sách `OPEN`, so tỉ lệ thắng.
+- Ngày 17/12: 55 bộ quân, 300–400 ms mỗi nước. Tốt 3 tiến 1: 55%, Tốt 5 tiến 1: 54%, Pháo tiến 3: 50%, Pháo tiến 4: 48%, Tốt 7 tiến 1: 41%. Sai số khoảng ±7%, nên coi như ngang nhau. Thế khởi đầu trong sổ được sửa tay thành 7 nước này (cả bản đối xứng), điểm bằng 0, máy bốc ngẫu nhiên.
+- Hai cách sửa engine đã thử và đều thua bản cũ: chia bài ngẫu nhiên cho quân úp rồi tính như cờ thường (5–57), cho quân lật trong lúc tính một mặt cố định theo hash (10–62). Bản cũ đánh với chính nó ra 11–13, nên cách đo không sai.
