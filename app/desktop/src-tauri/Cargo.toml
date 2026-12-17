@@ -11,8 +11,8 @@ cc = "1"
 [dependencies]
 tauri = { version = "2", features = [] }
 
+# The Rust part is only the window shell (the engine is C++, built by build.rs with -O3),
+# so no LTO: it made every build re-optimise all of Tauri.
 [profile.release]
 opt-level = 3
-lto = true
-codegen-units = 1
 strip = true
