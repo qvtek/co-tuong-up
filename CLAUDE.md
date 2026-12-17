@@ -59,5 +59,6 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 ## Đừng làm
 
 - Không lấy code, engine, sổ khai cuộc, hình ảnh hay âm thanh từ app của người khác (như app cờ úp Lại Lý Huynh, Thiên Thiên Tượng Kỳ). Chỉ học ý tưởng qua ảnh chụp hay mô tả rồi tự làm lại.
+- Riêng APK của LLH: không lấy engine, sổ khai cuộc, hình ảnh hay giao diện từ APK để đưa vào game. Mở APK để kiểm tra an toàn hoặc xem app xin quyền gì thì được.
 - Không dùng engine GPL như Pikafish trong repo này.
 - Không đổi luật chơi ở trên khi chưa được anh Quyên đồng ý.
