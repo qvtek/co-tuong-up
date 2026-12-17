@@ -1,0 +1,65 @@
+# CLAUDE.md: Cờ Tướng Úp
+
+Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước khi sửa code.
+
+## Dự án
+
+- Cờ tướng úp (揭棋) chạy trên trình duyệt. Toàn bộ game nằm trong **một file `index.html`**, không có build, không có server, không có thư viện ngoài.
+- Chạy trên GitHub Pages: https://qvtek.github.io/co-tuong-up/. Đẩy lên `main` là trang tự cập nhật sau khoảng 1 phút.
+- Chủ repo là anh Quyên (`qvtek`). Anh nhắn tiếng Việt, xưng "tao", gọi Claude là "mày". Claude trả lời cũng xưng "tao" và gọi anh là "mày", không dùng "anh/tôi". Viết ngắn gọn, giọng tự nhiên, đừng nghe như AI.
+- Danh sách tính năng cho người chơi coi nằm trong `README.md`. Thêm hay bớt tính năng thì sửa luôn file đó.
+
+## Luật chơi (không tự ý đổi)
+
+- Luật cờ tướng chuẩn. Ngoài Tướng, mọi quân đều xếp úp ở vị trí ban đầu và được xáo ngẫu nhiên.
+- Quân úp đi theo quân gốc của ô nó đứng lúc đầu ván. Lật ra quân gì thì từ đó đi theo quân đó.
+- Lật quân có 2 kiểu, chọn trong cài đặt: **Tự động** (bốc ngẫu nhiên) và **Tự chọn quân** (người đi chọn từ những quân còn lại). Ở kiểu tự chọn, máy cũng chọn quân lật có lợi nhất cho nó.
+- **Ăn quân úp:** bên ăn được thấy quân bị ăn là quân gì, bên bị ăn thì không thấy.
+- **Chiếu dai:** lặp thế cờ 3 lần mà một bên chiếu liên tục thì bên đó thua. Lặp 3 lần mà không ai chiếu dai thì hoà.
+
+## Cấu trúc `index.html`
+
+- `<script type="text/plain" id="engineSrc">`: mã engine. Lúc chạy, đoạn này được nạp thành Web Worker. Sửa engine là sửa trong khối này.
+- `<script>` thứ hai: giao diện, luật, âm thanh, cài đặt.
+- Các điểm cần biết:
+  - `LEVELS`: thông số 4 mức Dễ, Vừa, Khó, Cao thủ (`time`, `maxDepth`, `noise`, `vary`, `varyPly`). `vary` dùng ở mức Khó và Cao thủ để mấy nước đầu ván mỗi ván một kiểu.
+  - `cfg` + `saveCfg()`: cài đặt người chơi, lưu ở `localStorage` key `ctu-cfg`. Âm thanh lưu riêng ở key `ctu-sound`.
+  - `const BOOK=/*BOOK*/{...}/*ENDBOOK*/, BOOK_GAMES=/*BOOKN*/957/*ENDBOOKN*/`: sổ khai cuộc. Giữ nguyên các dấu `/*BOOK*/`, `/*ENDBOOK*/`, `/*BOOKN*/`, `/*ENDBOOKN*/` vì script tạo sổ dựa vào đó để thay nội dung. Khoá của sổ là `fnv(encodeBoard(S).join(',') + turn)`. Hiện sổ chỉ hiện ở tab "Sổ khai cuộc" cho người chơi coi, engine không dùng sổ để chọn nước.
+  - `toFen()` / `fromFen()`: FEN kiểu cờ tướng, quân úp ghi là `X` (Đỏ) hoặc `x` (Đen).
+- Engine: alpha-beta đào sâu dần, null-move pruning, bảng chuyển vị. Quân úp tính theo xác suất trên những quân còn lại (`pool`, `hv`). Phát hiện lặp thế cờ khớp với luật chiếu dai. Chế độ phân tích gọi engine với `analyze:true, multi:3`.
+
+## Tính năng hiện có
+
+- Máy cầm Đỏ, cầm Đen, máy tự đánh cả hai bên, hoặc tắt máy để hai người chơi chung một máy.
+- 4 mức độ khó. Thời gian máy nghĩ chọn được: theo độ khó, 1, 2, 5, 10 hoặc 20 giây.
+- Phân tích 3 nước hay nhất, có điểm, các nước dự tính và mũi tên trên bàn. Có nút cho máy đi giùm một nước.
+- Sắp quân, chép/dán FEN, chép biên bản.
+- Tua ván: lùi, tới, đi tiếp từ một nước bất kỳ.
+- Bảng đếm quân úp còn lại (`poolBar`). Xoay bàn. Quân hiện chữ Hán.
+- Âm thanh tự tạo bằng Web Audio API, có giọng đọc "Chiếu tướng!" (không có giọng tiếng Việt thì đọc "将军"). Có 3 mức: có giọng đọc, chỉ tiếng quân, tắt.
+
+## Sổ khai cuộc
+
+- Sổ hiện tại tạo từ 957 ván engine tự đánh với nhau. Mỗi ván chỉ ghi 10 nước đầu.
+- Mỗi mục trong sổ có dạng `[nước, số ván, thắng, hoà, thua]`, tính cho bên đang đi.
+- ⚠️ Script tự đánh (`selfplay.js`) và script tạo sổ (`build.js`) **chưa có trong repo**, vì chúng được viết ở một phiên khác. Muốn làm lại hay làm dày thêm sổ thì viết lại hai script, rồi bỏ vào thư mục `tools/` cho lần sau. Cách làm cũ:
+  - Tách engine từ khối `engineSrc` ra thành module Node.
+  - Cho tự đánh theo thời gian: `node selfplay.js eng.js out.jsonl <số giây>`. Chạy mỗi nhân CPU một tiến trình, nước đầu ván nghĩ khoảng 0,6 giây, phần sau 0,08 giây. Ván nào một bên hơn rõ thì xử luôn cho nhanh.
+  - Gom file `.jsonl` lại rồi thay nội dung giữa các dấu `/*BOOK*/`.
+  - Chạy lâu thì in tiến độ đều đặn, và đẩy những tính năng đã xong lên trước, đừng để việc tạo sổ chặn mấy việc khác.
+
+## Quy trình làm việc
+
+1. Clone hoặc pull `main` mới nhất trước khi sửa.
+2. Sửa trong `index.html`. Giữ một file, không thêm thư viện ngoài, không gọi dịch vụ bên ngoài.
+3. Kiểm tra cú pháp: tách từng khối `<script>` ra file `.js`, chạy `node --check` cho từng file.
+4. Mở trang bằng Playwright ở cỡ màn hình điện thoại (khoảng 390×844), bấm thử tính năng vừa sửa rồi chụp màn hình coi. Phần lớn người chơi dùng điện thoại.
+5. Sửa engine thì cho engine chạy thử vài thế cờ trong Node để coi có chạy không, có nhanh không.
+6. Commit với tác giả `Claude <noreply@anthropic.com>`, message tiếng Việt ngắn gọn, thêm dòng `Co-Authored-By`. Rồi đẩy lên `main`.
+7. Báo lại cho anh Quyên ngắn gọn: đổi những gì, đã test ra sao.
+
+## Đừng làm
+
+- Không lấy code, engine, sổ khai cuộc, hình ảnh hay âm thanh từ app của người khác (như app cờ úp Lại Lý Huynh, Thiên Thiên Tượng Kỳ). Chỉ học ý tưởng qua ảnh chụp hay mô tả rồi tự làm lại.
+- Không dùng engine GPL như Pikafish trong repo này.
+- Không đổi luật chơi ở trên khi chưa được anh Quyên đồng ý.
