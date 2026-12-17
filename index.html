@@ -342,7 +342,8 @@ function think(d){
   for(const m of ms){const u=make(m); if(!inCheck(s))root.push({m,v:0,n:d.noise?Math.random()*d.noise:0}); unmake(m,u);}
   if(!root.length)return {m:-1};
   if(root.length===1)return {m:root[0].m,depth:0};
-  let best=root[0].m,bestDepth=0,bestScore=0;
+  let best=root[0].m,bestDepth=0,bestScore=0,snapV=null;
+  const vary=d.vary&&(d.ply||0)<(d.varyPly||0)?d.vary:0, full=d.noise||vary;
   for(let depth=1;depth<=d.maxDepth;depth++){
     let alpha=-INF, done=true;
     try{
@@ -354,14 +355,22 @@ function think(d){
             let vt; try{vt=-search(1-s,depth-1,-INF,lo===-INF?INF:-lo,1,true);}finally{setSq(t,(p&16)|UNK); unmake(m,u);}
             sum+=c*vt; cnt+=c; if(vt>bmax){bmax=vt;bty=ty;}}
           if(cnt){v=d.choose?bmax:sum/cnt; x.ty=bty;} else {const u=make(m); try{v=-search(1-s,depth-1,-INF,INF,1,true);}finally{unmake(m,u);}}
-        } else {const u=make(m); try{v=d.noise?-search(1-s,depth-1,-INF,INF,1,true):-search(1-s,depth-1,-INF,-alpha,1,true);}finally{unmake(m,u);}}
+        } else {const u=make(m); try{v=full?-search(1-s,depth-1,-INF,INF,1,true):-search(1-s,depth-1,-INF,-alpha,1,true);}finally{unmake(m,u);}}
         x.v=v+x.n; if(v>alpha)alpha=v;
       }
     }catch(e){if(e!==STOP)throw e; done=false;}
     if(!done)break;
     root.sort((a,b)=>b.v-a.v); best=root[0].m; bestDepth=depth; bestScore=root[0].v;
+    snapV=root.map(x=>({m:x.m,v:x.v,ty:x.ty||0}));
     if(Math.abs(bestScore)>MATE-300)break;
     if(Date.now()-t0>d.time*0.4)break;
+  }
+  // khai cuộc: bốc ngẫu nhiên trong các nước gần bằng nước tốt nhất, để mỗi ván đi một kiểu
+  if(vary&&snapV&&Math.abs(bestScore)<MATE-300){
+    const cand=snapV.filter(x=>x.v>=bestScore-vary);
+    if(cand.length>1){let tw=0; const w=cand.map(x=>{const k=Math.exp((x.v-bestScore)/(vary/2)); tw+=k; return k;});
+      let r=Math.random()*tw, pick=cand[0]; for(let i=0;i<cand.length;i++){r-=w[i]; if(r<=0){pick=cand[i];break;}}
+      return {m:pick.m,ty:pick.ty,depth:bestDepth,score:pick.v,nodes};}
   }
   return {m:best,ty:(root.find(x=>x.m===best)||{}).ty||0,depth:bestDepth,score:bestScore,nodes};
 }
@@ -602,7 +611,7 @@ function play(m,ty){
   maybeAI();
 }
 const TI={k:1,a:2,e:3,h:4,r:5,c:6,p:7}, BVAL=[0,0,22,24,40,90,45,10];
-const LEVELS={1:{time:600,maxDepth:2,noise:40},2:{time:1200,maxDepth:4,noise:10},3:{time:3000,maxDepth:60,noise:0},4:{time:8000,maxDepth:60,noise:0}};
+const LEVELS={1:{time:600,maxDepth:2,noise:40},2:{time:1200,maxDepth:4,noise:10},3:{time:3000,maxDepth:60,noise:0,vary:10,varyPly:8},4:{time:8000,maxDepth:60,noise:0,vary:8,varyPly:6}};
 let worker=null, reqId=0;
 function killWorker(){if(worker){worker.terminate();worker=null;} thinking=false;}
 function getWorker(){
@@ -628,7 +637,7 @@ function maybeAI(){
   const board=encodeBoard(), hist=G.pos.slice(-400).map(e=>({b:e.b,chk:e.chk}));
   const L=LEVELS[cfg.level]||LEVELS[3];
   reqId++; const id=reqId;
-  setTimeout(()=>{if(id===reqId)w.postMessage({id,board,hist,choose:cfg.reveal==='choose',side:G.turn==='r'?0:1,pool,hv,...L});},250);
+  setTimeout(()=>{if(id===reqId)w.postMessage({id,board,hist,choose:cfg.reveal==='choose',side:G.turn==='r'?0:1,ply:G.log.length,pool,hv,...L});},250);
 }
 function undo(){
   overHidden=false;
