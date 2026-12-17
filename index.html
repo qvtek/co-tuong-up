@@ -221,19 +221,57 @@ label.inline{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weigh
   .top{margin-bottom:8px} .top h1{font-size:22px} .top p{display:none}
   .toolbar button span{font-size:9.5px}
 }
+.chip.tk,.footRow{display:none}
+/* desktop: full window, bare icon toolbar on top, board as tall as the window */
+body.desk{overflow:hidden}
+.desk .app{max-width:none;height:100vh;height:100dvh;padding:0;display:flex;flex-direction:column}
+.desk .top{display:none}
+.desk .toolbar{flex:none;margin:0;gap:0;padding:2px 0;border-bottom:1px solid var(--line);background:var(--panel)}
+.desk .toolbar button{border:0;background:transparent;padding:10px 0;border-radius:0;box-shadow:none}
+.desk .toolbar button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.desk .toolbar button span{display:none}
+.desk .toolbar svg{width:30px;height:30px}
+.desk .toolbar .lbl{font-size:26px;line-height:30px;height:30px}
+.desk .tg[aria-pressed="true"],.desk #tbAn[aria-pressed="true"]{background:transparent;box-shadow:none;color:var(--accent)}
+.desk #tbAn[aria-pressed="true"]{color:var(--ok)}
+.desk .layout{flex:1;min-height:0;gap:0;grid-template-columns:min(calc((100dvh - 56px) * 560 / 620),calc(100vw - 380px)) minmax(0,1fr);align-items:stretch}
+.desk .boardWrap{display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
+.desk .boardBox{width:100%}
+.desk .panel{min-height:0;gap:0;border-left:1px solid var(--line)}
+.desk .panelBody{flex:1;min-height:0;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:14px}
+.desk .panelBody .players{margin:0}
+.desk .logBox{max-height:none}
+.desk .deskFoot{flex:none;padding:6px 18px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.desk .review{margin:0;box-shadow:none}
+.desk .setupBar{margin:0;border:0;padding:8px 0}
+.desk .poolBar{padding:6px 0 0}
+.desk .footRow{display:flex;align-items:stretch;gap:12px}
+.desk .navbar{flex:1;margin:0;padding:4px 0 8px}
+.desk .navbar .ico{border:0;background:transparent;padding:8px 12px}
+.desk .navbar .ico svg{width:30px;height:30px;stroke-width:2.6}
+.desk .navbar #undoBtn{margin-left:0;border:0;background:transparent}
+.desk .turnChip{border:0;background:transparent;font-size:14px;padding:0 4px;gap:8px}
+.desk .turnChip i{display:none}
+.desk .chip.tk{display:inline-grid;width:44px;height:44px;font-size:24px;color:#fff}
+.desk .chip.tk.r{background:var(--red);box-shadow:inset 0 0 0 3px #fff,0 0 0 2px var(--red)}
+.desk .chip.tk.b{background:var(--blk);box-shadow:inset 0 0 0 3px #fff,0 0 0 2px var(--blk)}
+.desk .tabs{flex:0 1 330px;border:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+.desk .tabs button{padding:8px 4px 10px;border-radius:0}
+.desk .tabs button span{display:none}
+.desk .tabs button svg{width:30px;height:30px}
 </style>
 </head>
 <body>
 
 
-<div class="app">
+<div class="app" id="app">
   <header class="top">
     <h1>Cờ Tướng <span>Úp</span></h1>
     <p>Quân úp đi theo vị trí đứng ban đầu, đi xong mới lật mặt.</p>
   </header>
-  <main class="layout">
+  <main class="layout" id="layout">
     <section class="boardWrap">
-      <nav class="toolbar" aria-label="Công cụ">
+      <nav class="toolbar" id="toolbar" aria-label="Công cụ">
         <button type="button" id="tbMenu" title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Menu</span></button>
         <button type="button" id="tbNew" title="Ván mới"><svg viewBox="0 0 24 24" aria-hidden="true" ><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg><span>Ván mới</span></button>
         <button type="button" id="tbAiB" class="tg" aria-pressed="false" title="Máy cầm Đen"><svg viewBox="0 0 24 24" aria-hidden="true" ><rect x="4" y="5" width="16" height="11" rx="1.5" class="lapfill b"/><path d="M2 19h20"/></svg><span>Máy Đen</span></button>
@@ -267,7 +305,8 @@ label.inline{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weigh
       </div>
     </section>
     <aside class="panel">
-      <div class="tabs" role="tablist">
+      <div class="panelBody" id="panelBody">
+      <div class="tabs" id="tabs" role="tablist">
         <button type="button" role="tab" id="tabBtnAn" data-tab="an"><svg viewBox="0 0 24 24" aria-hidden="true" ><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Phân tích</span></button>
         <button type="button" role="tab" id="tabBtnBook" data-tab="book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"/></svg><span>Khai cuộc</span></button>
         <button type="button" role="tab" id="tabBtnLog" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true" ><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/></svg><span>Biên bản</span></button>
@@ -301,6 +340,8 @@ label.inline{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weigh
           <li>Máy không nhìn trộm quân úp: nó chỉ ước lượng theo số quân chưa lộ.</li>
         </ul>
       </details>
+      </div>
+      <div class="deskFoot" id="deskFoot"><div class="footRow" id="footRow"></div></div>
     </aside>
   </main>
 </div>
@@ -930,7 +971,7 @@ function renderStatus(){
   const tc=$('turnChip');
   if(SU.on)tc.innerHTML='Đang sắp quân';
   else if(V.over)tc.innerHTML=!V.over.winner?'Hoà':`<i class="${V.over.winner}"></i> ${SIDE[V.over.winner]} thắng`;
-  else tc.innerHTML=`<i class="${V.turn}"></i> ${SIDE[V.turn]} đi`+(live&&thinking?' · máy đang nghĩ…':'');
+  else tc.innerHTML=`<span class="chip ${V.turn} tk">${HAN[V.turn].k}</span><i class="${V.turn}"></i> ${SIDE[V.turn]} đi`+(live&&thinking?' · máy đang nghĩ…':'');
   const rv=$('review'); rv.hidden=live||SU.on;
   if(!live)$('reviewTxt').textContent=`Đang xem lại: sau nước thứ ${V.log.length} / ${G.log.length}`;
   $('tbAiR').setAttribute('aria-pressed',aiPlays('r')); $('tbAiB').setAttribute('aria-pressed',aiPlays('b'));
@@ -1257,6 +1298,22 @@ document.addEventListener('keydown',e=>{
   if(e.target.closest('input,textarea,select')||!$('modal').hidden||!$('drawer').hidden||SU.on)return;
   if(e.key==='ArrowLeft')$('navPrev').click(); else if(e.key==='ArrowRight')$('navNext').click();
 });
+
+/* ---------- desktop layout: toolbar across the top, board flush left, panel on the right ---------- */
+const deskMQ=matchMedia('(min-width:900px) and (min-aspect-ratio:6/5)'), homes=new Map();
+function park(el,parent,before){if(!homes.has(el)){const ph=document.createComment(el.id); el.before(ph); homes.set(el,ph);} parent.insertBefore(el,before||null);}
+function applyDesk(){
+  const on=deskMQ.matches; document.body.classList.toggle('desk',on);
+  if(on){
+    park($('toolbar'),$('app'),$('layout'));
+    park($('players'),$('panelBody'),$('panelBody').firstChild);
+    const f=$('deskFoot'), row=$('footRow');
+    park($('review'),f,row); park($('setupBar'),f,row); park($('poolBar'),f,row);
+    park($('navbar'),row); park($('tabs'),row);
+  }else for(const [el,ph] of homes)ph.parentNode.insertBefore(el,ph.nextSibling);
+}
+deskMQ.addEventListener?deskMQ.addEventListener('change',applyDesk):deskMQ.addListener(applyDesk);
+applyDesk();
 
 /* ---------- boot ---------- */
 loadCfg(); setTab('log');
