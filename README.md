@@ -4,11 +4,18 @@ Cờ tướng úp chơi ngay trên trình duyệt, chỉ một file `index.html`
 
 **Chơi online:** https://qvtek.github.io/co-tuong-up/
 
-- Đánh với máy: Dễ, Vừa, Khó, Cao thủ
+- Đánh với máy: Dễ, Vừa, Khó, Cao thủ. Chỉnh được thời gian máy nghĩ
+- Máy cầm Đỏ, cầm Đen, cho máy tự đánh hai bên, hoặc tắt máy để hai người chơi chung
+- Khai cuộc mỗi ván một kiểu, máy không đi lặp một nước
+- Phân tích: máy tính 3 nước hay nhất cho thế cờ đang hiện, có điểm và các nước dự tính, mũi tên trên bàn
+- Máy đi giùm một nước khi bạn bí
+- Sổ khai cuộc tạo từ các ván máy tự đánh với nhau
+- Sắp quân: tự bày thế cờ rồi đánh tiếp hoặc phân tích
+- Chép FEN, dán FEN (quân úp ghi là `X`/`x`), chép biên bản
+- Tua lại ván: xem từng nước cũ, đi tiếp từ một nước bất kỳ
 - Lật quân tự động (ngẫu nhiên) hoặc tự chọn quân
 - Ăn quân úp thì bên ăn được xem quân đó là gì, bên bị ăn thì không biết
 - Cấm chiếu mãi: chiếu lặp 3 lần bị xử thua, lặp mà không ai chiếu mãi thì hoà
 - Âm thanh đi quân, ăn quân, chiếu tướng (có giọng đọc "Chiếu tướng!")
-- Biên bản nước đi, đi lại, xoay bàn
 
 Máy tính nước đi ngay trên trình duyệt của bạn, không gọi tới dịch vụ nào bên ngoài.
