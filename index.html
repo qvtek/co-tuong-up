@@ -387,6 +387,7 @@ body.desk{overflow:hidden}
       <div class="field"><label for="reveal">Lật quân</label><select id="reveal"><option value="auto">Tự động (ngẫu nhiên)</option><option value="choose">Tự chọn quân</option></select></div>
       <div class="field"><label for="sound">Âm thanh</label><select id="sound"><option value="voice">Bật, có giọng đọc</option><option value="fx">Chỉ tiếng quân</option><option value="off">Tắt</option></select></div>
     </div>
+    <p class="note" id="engInfo" hidden></p>
     <button type="button" id="drawerClose">Đóng</button>
   </div>
 </div>
@@ -966,7 +967,21 @@ function play(m,ty){
 const TI={k:1,a:2,e:3,h:4,r:5,c:6,p:7}, BVAL=[0,0,22,24,40,90,45,10];
 const LEVELS={1:{time:600,maxDepth:2,noise:40},2:{time:1200,maxDepth:4,noise:10},3:{time:3000,maxDepth:60,noise:0,vary:3,varyPly:8,book:4},4:{time:8000,maxDepth:60,noise:0,vary:2,varyPly:6,book:3}};
 let worker=null, reqId=0;
-function makeWorker(){return new Worker(URL.createObjectURL(new Blob([$('engineSrc').textContent],{type:'text/javascript'})));}
+// Inside the Android or desktop app the engine is native C++ using every CPU core. It takes the same
+// messages as the worker, so a small stand-in object with postMessage/terminate/onmessage is enough.
+// Replies arrive through window.__ctuEngine(channel, message).
+const NATIVE=(()=>{
+  if(window.CtuNative)return {post:(ch,s)=>window.CtuNative.post(ch,s), stop:ch=>window.CtuNative.stop(ch), threads:async()=>window.CtuNative.threads()};
+  const T=window.__TAURI__; if(T&&T.core&&T.core.invoke)return {post:(ch,s)=>T.core.invoke('engine_post',{ch,req:s}), stop:ch=>T.core.invoke('engine_stop',{ch}), threads:()=>T.core.invoke('engine_threads')};
+  return null;})();
+const nativeCh={}; let nativeSeq=0;
+window.__ctuEngine=(ch,d)=>{const w=nativeCh[ch]; if(!w)return; if(typeof d==='string')d=JSON.parse(d); if(!d.info)delete nativeCh[ch]; if(w.onmessage)w.onmessage({data:d});};
+if(NATIVE)Promise.resolve(NATIVE.threads()).then(n=>{const e=$('engInfo'); e.textContent=`Máy đang dùng engine C++ chạy thẳng trên thiết bị, ${n} luồng. Thiết bị càng mạnh thì máy đánh càng hay.`; e.hidden=false;}).catch(()=>{});
+function makeWorker(){
+  if(NATIVE){const ch=++nativeSeq; const w={onmessage:null,onerror:null,
+    postMessage(d){nativeCh[ch]=w; NATIVE.post(ch,JSON.stringify(d));},
+    terminate(){delete nativeCh[ch]; NATIVE.stop(ch);}}; return w;}
+  return new Worker(URL.createObjectURL(new Blob([$('engineSrc').textContent],{type:'text/javascript'})));}
 function killWorker(){if(worker){worker.terminate();worker=null;} thinking=false;}
 function getWorker(){
   if(worker)return worker;

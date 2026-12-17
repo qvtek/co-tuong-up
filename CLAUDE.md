@@ -8,6 +8,13 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 - Chạy trên GitHub Pages: https://qvtek.github.io/co-tuong-up/. Đẩy lên `main` là trang tự cập nhật sau khoảng 1 phút.
 - Chủ repo là anh Quyên (`qvtek`). Anh nhắn tiếng Việt, xưng "tao", gọi Claude là "mày". Claude trả lời cũng xưng "tao" và gọi anh là "mày", không dùng "anh/tôi". Viết ngắn gọn, giọng tự nhiên, đừng nghe như AI.
 - Danh sách tính năng cho người chơi coi nằm trong `README.md`. Thêm hay bớt tính năng thì sửa luôn file đó.
+- Có thêm app Android và Windows (anh Quyên đồng ý ngày 17/12). Bản web vẫn là một file `index.html` như cũ; app dùng lại đúng file đó, chỉ thay engine JS bằng engine C++ chạy trên máy:
+  - `engine/`: engine C++ (xem `engine/README.md`). Nhận và trả cùng tin nhắn JSON với Web Worker.
+  - `app/android/`: project Gradle, WebView nạp `index.html` + thư viện C++ qua JNI. Máy ở đây không build được Android, chỉ build trên GitHub Actions.
+  - `app/desktop/`: app Tauri 2 (Rust), C++ biên dịch thẳng vào. Build thử trên Linux được: `cd app/desktop && npm install && npx tauri build --bundles deb`.
+  - `.github/workflows/app.yml`: đẩy lên `main` là build APK và bộ cài Windows, đưa lên release `app-latest`.
+  - Trong `index.html`, `NATIVE` / `makeWorker()` thấy `window.CtuNative` (Android) hoặc `window.__TAURI__` (Windows) thì gửi yêu cầu cho engine C++, câu trả lời về qua `window.__ctuEngine(kênh, tin)`. Không có thì dùng Web Worker như cũ.
+  - Sửa thuật toán engine thì sửa cả bản JS lẫn bản C++.
 
 ## Luật chơi (không tự ý đổi)
 
@@ -51,7 +58,7 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 ## Quy trình làm việc
 
 1. Clone hoặc pull `main` mới nhất trước khi sửa.
-2. Sửa trong `index.html`. Giữ một file, không thêm thư viện ngoài, không gọi dịch vụ bên ngoài.
+2. Sửa trong `index.html`. Giữ một file, không thêm thư viện ngoài, không gọi dịch vụ bên ngoài. (Thư mục `engine/` và `app/` là phần app, không ảnh hưởng bản web.)
 3. Kiểm tra cú pháp: tách từng khối `<script>` ra file `.js`, chạy `node --check` cho từng file.
 4. Mở trang bằng Playwright ở cỡ màn hình điện thoại (khoảng 390×844), bấm thử tính năng vừa sửa rồi chụp màn hình coi. Phần lớn người chơi dùng điện thoại.
 5. Sửa engine thì cho engine chạy thử vài thế cờ trong Node để coi có chạy không, có nhanh không.

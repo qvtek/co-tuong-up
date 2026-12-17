@@ -4,6 +4,8 @@ Cờ tướng úp chơi ngay trên trình duyệt, chỉ một file `index.html`
 
 **Chơi online:** https://qvtek.github.io/co-tuong-up/
 
+**App Android và Windows:** https://github.com/qvtek/co-tuong-up/releases/tag/app-latest. Cùng giao diện với bản web, nhưng máy tính nước bằng engine C++ chạy thẳng trên thiết bị, dùng hết các nhân CPU, nên đánh mạnh hơn bản web. Thiết bị càng mạnh thì máy càng tính sâu. Android: tải `CoTuongUp.apk` rồi mở để cài (cho phép cài từ nguồn ngoài). Windows: chạy `CoTuongUp-Windows-Setup.exe`.
+
 - Đánh với máy: Dễ, Vừa, Khó, Cao thủ. Chỉnh được thời gian máy nghĩ
 - Máy cầm Đỏ, cầm Đen, cho máy tự đánh hai bên, hoặc tắt máy để hai người chơi chung
 - Khai cuộc mỗi ván một kiểu, máy không đi lặp một nước

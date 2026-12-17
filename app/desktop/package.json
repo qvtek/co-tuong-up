@@ -1,0 +1,13 @@
+{
+  "name": "co-tuong-up-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "web": "node -e \"const f=require('fs');f.mkdirSync('dist',{recursive:true});f.copyFileSync('../../index.html','dist/index.html')\"",
+    "build": "tauri build",
+    "dev": "tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

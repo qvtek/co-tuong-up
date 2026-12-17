@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.18)
+project(ctu_android CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(ENGINE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../engine)
+add_library(ctu SHARED jni.cpp ${ENGINE}/ctu_engine.cpp ${ENGINE}/ctu_capi.cpp)
+target_include_directories(ctu PRIVATE ${ENGINE})
+target_compile_options(ctu PRIVATE -O3 -fexceptions)
+target_link_libraries(ctu log)
