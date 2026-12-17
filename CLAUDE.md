@@ -26,7 +26,8 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 
 ## Cấu trúc `index.html`
 
-- `<script type="text/plain" id="engineSrc">`: mã engine. Lúc chạy, đoạn này được nạp thành Web Worker. Sửa engine là sửa trong khối này.
+- `<script type="text/plain" id="engineSrc">`: mã engine JS. Lúc chạy, đoạn này được nạp thành Web Worker. Sửa engine là sửa trong khối này.
+- `<script type="text/plain" id="wasmSrc">`: engine C++ dịch sang WebAssembly (một luồng, nhúng thẳng vào file), ghép chung vào Web Worker với engine JS. Nạp được WASM thì dùng WASM, không thì dùng engine JS. Phần giữa `/*WASM*/` và `/*ENDWASM*/` do `tools/build_wasm.sh` tạo, đừng sửa tay. Sửa engine C++ xong phải chạy lại script đó (cần emsdk, xem `engine/README.md`).
 - `<script>` thứ hai: giao diện, luật, âm thanh, cài đặt.
 - Các điểm cần biết:
   - `LEVELS`: thông số 4 mức Dễ, Vừa, Khó, Cao thủ (`time`, `maxDepth`, `noise`, `vary`, `varyPly`). `vary` dùng ở mức Khó và Cao thủ để mấy nước đầu ván mỗi ván một kiểu.
@@ -44,7 +45,7 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 - Phân tích 3 nước hay nhất, có điểm, các nước dự tính và mũi tên trên bàn. Có nút cho máy đi giùm một nước.
 - Sắp quân, chép/dán FEN, chép biên bản.
 - Tua ván: lùi, tới, đi tiếp từ một nước bất kỳ.
-- Bảng đếm quân úp còn lại (`poolBar`). Xoay bàn. Quân hiện chữ Hán.
+- Bảng đếm quân úp còn lại (`poolBar`). Bấm vào để chỉnh số quân úp (`G.adj`, áp vào `hiddenPool`/`choosePool`), engine tính xác suất lật theo số đã chỉnh. Xoay bàn. Quân hiện chữ Hán.
 - Âm thanh tự tạo bằng Web Audio API, có giọng đọc "Chiếu tướng!" (không có giọng tiếng Việt thì đọc "将军"). Có 3 mức: có giọng đọc, chỉ tiếng quân, tắt.
 
 ## Sổ khai cuộc

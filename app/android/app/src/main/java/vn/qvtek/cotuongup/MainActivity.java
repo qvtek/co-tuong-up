@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
         // let the page close an open menu or dialog first (Escape), otherwise leave the app
-        web.evaluateJavascript("(function(){var o=document.querySelector('#modal:not([hidden]),#drawer:not([hidden]),#scan:not([hidden]),#snap:not([hidden])');"
+        web.evaluateJavascript("(function(){var o=document.querySelector('#poolEd:not([hidden]),#modal:not([hidden]),#drawer:not([hidden]),#scan:not([hidden]),#snap:not([hidden])');"
             + "if(o){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return 1}return 0})()", v -> {
             if (!"1".equals(v)) MainActivity.super.onBackPressed();
         });

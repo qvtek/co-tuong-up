@@ -18,8 +18,9 @@ Cờ tướng úp chơi ngay trên trình duyệt, chỉ một file `index.html`
 - Chép FEN, dán FEN (quân úp ghi là `X`/`x`), chép biên bản
 - Tua lại ván: xem từng nước cũ, đi tiếp từ một nước bất kỳ
 - Lật quân tự động (ngẫu nhiên) hoặc tự chọn quân
+- Bảng đếm quân úp: bấm vào để bớt hay thêm số quân còn úp (ví dụ khi quét bàn cờ ván khác). Máy tính xác suất lật quân và nước đi theo số mới
 - Ăn quân úp thì bên ăn được xem quân đó là gì, bên bị ăn thì không biết
 - Cấm chiếu mãi: chiếu lặp 3 lần bị xử thua, lặp mà không ai chiếu mãi thì hoà
 - Âm thanh đi quân, ăn quân, chiếu tướng (có giọng đọc "Chiếu tướng!")
 
-Máy tính nước đi ngay trên trình duyệt của bạn, không gọi tới dịch vụ nào bên ngoài.
+Máy tính nước đi ngay trên trình duyệt của bạn, không gọi tới dịch vụ nào bên ngoài. Bản web chạy engine C++ dịch sang WebAssembly, nhanh gần gấp đôi engine JS; trình duyệt cũ không chạy được WebAssembly thì tự dùng engine JS.

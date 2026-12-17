@@ -398,7 +398,15 @@ struct Searcher {
   }
 };
 
-int defaultThreads() { int n = (int)std::thread::hardware_concurrency(); return n < 1 ? 1 : n > 64 ? 64 : n; }
+// The WebAssembly build for the website runs in one worker without shared memory: one thread only.
+#ifdef __EMSCRIPTEN__
+constexpr bool kSingleThread = true;
+constexpr int kTTBits = 20;  // 16 MB, phones included
+#else
+constexpr bool kSingleThread = false;
+constexpr int kTTBits = 21;
+#endif
+int defaultThreads() { if (kSingleThread) return 1; int n = (int)std::thread::hardware_concurrency(); return n < 1 ? 1 : n > 64 ? 64 : n; }
 
 // TT persists between requests (cleared on each), sized once.
 Shared& shared() { static Shared s; return s; }
@@ -408,11 +416,11 @@ struct Out { int m = -1, ty = 0, depth = 0; double score = 0; long long nodes = 
 Out think(const Req& rq, const std::function<void(const std::string&)>& emit) {
   buildTables();
   Shared& sh = shared();
-  sh.tt.init(21);
+  sh.tt.init(kTTBits);
   sh.stop = false;
   auto t0 = std::chrono::steady_clock::now();
   sh.deadline = t0 + std::chrono::milliseconds(rq.time);
-  int nth = rq.threads > 0 ? rq.threads : defaultThreads();
+  int nth = kSingleThread ? 1 : rq.threads > 0 ? rq.threads : defaultThreads();
   std::vector<std::unique_ptr<Searcher>> th;
   for (int i = 0; i < nth; i++) { auto s = std::make_unique<Searcher>(); s->sh = &sh; s->rq = &rq; s->load(); th.push_back(std::move(s)); }
   Searcher& M = *th[0];

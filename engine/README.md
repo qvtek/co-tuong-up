@@ -24,6 +24,19 @@ cmake -S engine -B engine/build && cmake --build engine/build -j4
 CTU_THREADS=1 node tools/selfplay.js engine/node_engine.js tools/eng.js 20 200 1
 ```
 
+## WebAssembly cho bản web
+
+`wasm.cpp` + `ctu_engine.cpp` dịch bằng Emscripten thành một file JS có nhúng WASM, rồi chèn vào `index.html` (khối `wasmSrc`). Bản web chạy một luồng vì GitHub Pages không gửi được header cross-origin isolation nên không dùng được nhiều luồng.
+
+```bash
+# cài emsdk một lần: git clone https://github.com/emscripten-core/emsdk && cd emsdk && ./emsdk install latest && ./emsdk activate latest
+source emsdk/emsdk_env.sh
+tools/build_wasm.sh            # dịch và chèn vào index.html
+tools/build_wasm.sh out.js     # chỉ dịch ra file
+```
+
+Đo trong Node: WASM khoảng 10,9 triệu thế/giây, JS khoảng 6,5 triệu; 5 giây đầu ván WASM sâu 8, JS sâu 7. Đấu 100 ván 200ms/nước: WASM 50 thắng, 48 thua, 2 hoà.
+
 ## Đồng bộ với engine JS
 
-Bản web vẫn dùng engine JS trong `index.html`. Sửa thuật toán ở bên nào thì sửa luôn bên kia, rồi cho hai bản đấu nhau để chắc kết quả giống nhau (một luồng thì engine C++ phải ngang hoặc hơn bản JS).
+Engine JS trong `index.html` vẫn còn để dự phòng khi trình duyệt không chạy được WASM. Sửa thuật toán ở bên nào thì sửa luôn bên kia, rồi cho hai bản đấu nhau để chắc kết quả giống nhau (một luồng thì engine C++ phải ngang hoặc hơn bản JS).
