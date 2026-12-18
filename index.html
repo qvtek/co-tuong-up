@@ -996,8 +996,10 @@ let worker=null, reqId=0;
 // messages as the worker, so a small stand-in object with postMessage/terminate/onmessage is enough.
 // Replies arrive through window.__ctuEngine(channel, message).
 const NATIVE=(()=>{
-  if(window.CtuNative)return {post:(ch,s)=>window.CtuNative.post(ch,s), stop:ch=>window.CtuNative.stop(ch), threads:async()=>window.CtuNative.threads()};
-  const T=window.__TAURI__; if(T&&T.core&&T.core.invoke)return {post:(ch,s)=>T.core.invoke('engine_post',{ch,req:s}), stop:ch=>T.core.invoke('engine_stop',{ch}), threads:()=>T.core.invoke('engine_threads')};
+  const A=window.CtuNative;
+  if(A)return {app:'android', post:(ch,s)=>A.post(ch,s), stop:ch=>A.stop(ch), threads:async()=>A.threads(), build:async()=>A.build?A.build():0, open:u=>A.open&&A.open(u)};
+  const T=window.__TAURI__; if(T&&T.core&&T.core.invoke)return {app:'windows', post:(ch,s)=>T.core.invoke('engine_post',{ch,req:s}), stop:ch=>T.core.invoke('engine_stop',{ch}), threads:()=>T.core.invoke('engine_threads'),
+    build:()=>T.core.invoke('app_build').catch(()=>0), open:u=>T.core.invoke('open_url',{url:u})};
   return null;})();
 const nativeCh={}; let nativeSeq=0;
 window.__ctuEngine=(ch,d)=>{const w=nativeCh[ch]; if(!w)return; if(typeof d==='string')d=JSON.parse(d); if(!d.info)delete nativeCh[ch]; if(w.onmessage)w.onmessage({data:d});};
@@ -1005,6 +1007,23 @@ let NTH=0, ENG_SEEN='';
 function engLabel(){return NATIVE?`engine C++${NTH?`, ${NTH} luồng`:''}`:ENG_SEEN==='wasm'?'engine WebAssembly':ENG_SEEN==='js'?'engine JS':'';}
 if(NATIVE){const e=$('engInfo'); const show=()=>{e.textContent=`Máy đang dùng engine C++ chạy thẳng trên thiết bị${NTH?`, ${NTH} luồng`:''}. Thiết bị càng mạnh thì máy đánh càng hay.`; e.hidden=false;};
   show(); try{Promise.resolve(NATIVE.threads()).then(n=>{NTH=+n||0; show();}).catch(()=>{});}catch(_){}}
+// App: lúc mở app, hỏi GitHub bản build mới nhất trên release app-latest; mới hơn bản đang cài thì báo cập nhật.
+// Bản web không gọi gì ra ngoài.
+const REL='https://github.com/qvtek/co-tuong-up/releases/download/app-latest/';
+async function checkUpdate(){
+  try{
+    const mine=+(await NATIVE.build())||0; if(!mine)return;
+    const ctl=new AbortController(); setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch('https://api.github.com/repos/qvtek/co-tuong-up/releases/tags/app-latest',{signal:ctl.signal,cache:'no-store'}); if(!r.ok)return;
+    const j=await r.json(), mm=/Bản build:\s*(\d+)/.exec(j.body||''), latest=mm?+mm[1]:0;
+    const file=NATIVE.app==='android'?'CoTuongUp.apk':'CoTuongUp-Windows-Setup.exe';
+    if(latest<=mine||!(j.assets||[]).some(x=>x.name===file))return;
+    openModal({title:'Có bản cập nhật mới',noText:true,ok:'Tải bản mới',cancel:'Để sau',
+      sub:`Bạn đang dùng bản ${mine}, đã có bản ${latest}. Bấm Tải bản mới để tải về rồi ${NATIVE.app==='android'?'mở file để cài đè lên app cũ':'chạy file cài đặt'}, ván cờ và cài đặt vẫn giữ nguyên.`,
+      onOk:()=>{try{NATIVE.open(REL+file);}catch(_){} return null;}});
+  }catch(_){}
+}
+if(NATIVE)setTimeout(checkUpdate,1500);
 function makeWorker(){
   if(NATIVE){const ch=++nativeSeq; const w={onmessage:null,onerror:null,
     postMessage(d){nativeCh[ch]=w; NATIVE.post(ch,JSON.stringify(d));},
@@ -1466,9 +1485,9 @@ function fromFen(str){
 /* ---------- modal, copy ---------- */
 let modalOk=null;
 function openModal(o){
-  $('modalTitle').textContent=o.title; $('modalSub').textContent=o.sub||''; const t=$('modalText'); t.value=o.text||''; t.readOnly=!!o.readOnly;
+  $('modalTitle').textContent=o.title; $('modalSub').textContent=o.sub||''; const t=$('modalText'); t.value=o.text||''; t.readOnly=!!o.readOnly; t.hidden=!!o.noText; $('modalCancel').textContent=o.cancel||'Đóng';
   $('modalErr').textContent=''; $('modalOk').textContent=o.ok; modalOk=o.onOk||null; $('modal').hidden=false;
-  setTimeout(()=>{t.focus(); if(o.readOnly)t.select();},30);
+  if(!o.noText)setTimeout(()=>{t.focus(); if(o.readOnly)t.select();},30);
 }
 function closeModal(){$('modal').hidden=true; modalOk=null;}
 $('modalOk').onclick=()=>{const r=modalOk?modalOk($('modalText').value):null; if(r)$('modalErr').textContent=r; else closeModal();};

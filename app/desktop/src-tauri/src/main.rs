@@ -40,6 +40,26 @@ fn engine_threads() -> i32 {
     unsafe { ctu_threads() }
 }
 
+// build number set by GitHub Actions (run number); 0 for a local build, which never asks to update
+#[tauri::command]
+fn app_build() -> i32 {
+    option_env!("CTU_BUILD").and_then(|s| s.parse().ok()).unwrap_or(0)
+}
+
+// open the download of a new version in the browser; only this repo's release files
+#[tauri::command]
+fn open_url(url: String) {
+    if !url.starts_with("https://github.com/qvtek/co-tuong-up/releases/") || url.contains('"') || url.contains(' ') {
+        return;
+    }
+    #[cfg(windows)]
+    let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -47,7 +67,7 @@ fn main() {
             unsafe { ctu_init(on_line, std::ptr::null_mut()) };
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_post, engine_stop, engine_threads])
+        .invoke_handler(tauri::generate_handler![engine_post, engine_stop, engine_threads, app_build, open_url])
         .run(tauri::generate_context!())
         .expect("không mở được cửa sổ");
 }

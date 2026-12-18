@@ -62,6 +62,8 @@ jobs:
         with: { workspaces: 'app/desktop/src-tauri -> target' }
       - name: Build installer
         working-directory: app/desktop
+        env:
+          CTU_BUILD: ${{ github.run_number }}
         run: |
           npm install
           npx tauri build --bundles nsis
@@ -85,4 +87,4 @@ jobs:
           gh release delete app-latest -y --cleanup-tag || true
           gh release create app-latest CoTuongUp.apk CoTuongUp-Windows-Setup.exe --prerelease --target "$GITHUB_SHA" \
             --title "Cờ Tướng Úp: app (bản mới nhất)" \
-            --notes "Bản build tự động từ commit $GITHUB_SHA. Android: tải CoTuongUp.apk về điện thoại rồi mở để cài. Windows: chạy CoTuongUp-Windows-Setup.exe. Engine C++ chạy thẳng trên máy, dùng hết các nhân CPU."
+            --notes "Bản build: ${{ github.run_number }}. Bản build tự động từ commit $GITHUB_SHA. Android: tải CoTuongUp.apk về điện thoại rồi mở để cài. Windows: chạy CoTuongUp-Windows-Setup.exe. Engine C++ chạy thẳng trên máy, dùng hết các nhân CPU."

@@ -87,6 +87,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void post(int ch, String req) { nativePost(ch, req); }
         @JavascriptInterface public void stop(int ch) { nativeStop(ch); }
         @JavascriptInterface public int threads() { return nativeThreads(); }
+        // build number (GitHub Actions run number), compared with the latest release to offer an update
+        @SuppressWarnings("deprecation")
+        @JavascriptInterface public int build() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+        }
+        // open the download of a new version in the browser; only this repo's release files
+        @JavascriptInterface public void open(String url) {
+            if (url == null || !url.startsWith("https://github.com/qvtek/co-tuong-up/releases/")) return;
+            runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {} });
+        }
         @JavascriptInterface public void speak(String vi, String zh) {
             int l = ttsLang;
             if (l == 0 || tts == null) return;

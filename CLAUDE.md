@@ -15,6 +15,7 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
   - `.github/workflows/app.yml`: đẩy lên `main` là build APK và bộ cài Windows, đưa lên release `app-latest`.
   - Trong `index.html`, `NATIVE` / `makeWorker()` thấy `window.CtuNative` (Android) hoặc `window.__TAURI__` (Windows) thì gửi yêu cầu cho engine C++, câu trả lời về qua `window.__ctuEngine(kênh, tin)`. Không có thì dùng Web Worker như cũ.
   - Sửa thuật toán engine thì sửa cả bản JS lẫn bản C++.
+  - Báo cập nhật (`checkUpdate()`): chỉ chạy trong app. Số bản = số lần chạy workflow (`github.run_number`): Android là `versionCode`, Windows là biến `CTU_BUILD` lúc build. Ghi chú của release có dòng `Bản build: N`; mở app thấy N lớn hơn bản đang cài thì hiện bảng, bấm là mở link tải APK hoặc bộ cài. Đừng xoá dòng đó trong `app.yml`. Bản web không gọi ra ngoài.
 
 ## Luật chơi (không tự ý đổi)
 
