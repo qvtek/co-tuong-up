@@ -68,6 +68,9 @@ body{color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.5}
 .pickCard h3{margin:0;font-size:16px}
 .pickCard p{margin:0;color:var(--muted);font-size:13px}
 .pickRow{display:flex;flex-wrap:wrap;gap:8px}
+#picker.top,#picker.bottom{background:transparent;padding:6px}#picker.top{place-items:start center}#picker.bottom{place-items:end center}
+#picker .pickCard{gap:8px;padding:12px 14px}#picker .pickRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#picker .pickBtn{padding:4px 8px 4px 4px;gap:6px;font-size:14px;min-width:0}#picker .pickBtn .pchip{flex:none}#picker .pickBtn .chip{width:30px;height:30px;font-size:16px}#picker .pickBtn>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pickBtn{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px}
 .pickBtn .chip{width:34px;height:34px;font-size:18px}
 .pickBtn small{color:var(--muted);font-weight:500}
@@ -1045,7 +1048,7 @@ function getWorker(){
 }
 function fallbackAI(){setTimeout(()=>{const m=think(G.turn,Math.min(cfg.level,3)); thinking=false; if(m!=null)aiPlay(m); else render();},50);}
 // Kiểu Tự chọn quân: máy đi quân úp thì người chơi chọn luôn mặt lật cho máy (anh Quyên đổi ngày 18/12).
-function aiPlay(m,ty){if(cfg.reveal==='choose'&&G.B[m>>7]&&G.B[m>>7].hid){render(); openPicker(m,true);} else play(m,ty);}
+function aiPlay(m,ty){if(cfg.reveal==='choose'&&G.B[m>>7]&&G.B[m>>7].hid)openPicker(m,true); else play(m,ty);}
 // What the side to move knows: its own captured face-down pieces stay unknown to it.
 function engineReq(S,turn){
   const pool=[0,1].map(si=>{const arr=[0,0,0,0,0,0,0,0]; const sc=si?'b':'r'; ((cfg.reveal==='choose'&&sc===turn)?choosePool(sc,S):hiddenPool(sc,turn,S)).forEach(t=>arr[TI[t]]++); return arr;});
@@ -1233,7 +1236,10 @@ function logText(){
 function suState(){return {B:SU.B,turn:SU.turn,cap:{r:[],b:[]},log:[],last:null,over:null,pos:[],warn:''};}
 function render(noAnim){
   V=SU.on?suState():view==null?G:G.hist[view];
-  syncPieces(noAnim); renderMarks(); renderStatus(); renderPool(); renderLog(); renderBook(); anSync(); renderArrows();
+  // Đang chờ chọn mặt lật: vẽ quân úp đã dời qua ô mới (chưa lật), quân bị ăn đã mất.
+  if(pending!=null&&view==null&&!SU.on){const real=V, f=pending>>7, t=pending&127, B=G.B.slice(); B[t]=B[f]; B[f]=null;
+    V={...G,B,last:[f,t]}; const s0=sel; sel=-1; syncPieces(noAnim); renderMarks(); sel=s0; V=real;}
+  else{syncPieces(noAnim); renderMarks();} renderStatus(); renderPool(); renderLog(); renderBook(); anSync(); renderArrows();
 }
 
 /* ---------- analysis ---------- */
@@ -1335,11 +1341,13 @@ function openPicker(m,forAI){
   if(types.length===1){play(m,types[0]);return;}
   pending=m; const row=$('pickRow'); row.innerHTML='';
   $('pickTitle').textContent=forAI?`Máy đi ${notate(m,col)}: chọn quân lật`:'Chọn quân để lật';
-  $('pickSub').textContent=forAI?`Máy đi quân úp. Chọn quân ${SIDE[col]} lật ra là quân gì.`:`Quân úp của ${SIDE[col]} sẽ lật thành quân bạn chọn. Quân bị ăn khi còn úp là quân ngẫu nhiên.`;
+  $('pickSub').textContent=forAI?`Chọn quân ${SIDE[col]} lật ra.`:`Quân úp của ${SIDE[col]} sẽ lật thành quân bạn chọn. Quân bị ăn khi còn úp là quân ngẫu nhiên.`;
   $('pickCancel').hidden=!!forAI;
   types.forEach(t=>{const b=document.createElement('button'); b.className='pickBtn'; b.type='button';
-    b.appendChild(chip(col,t)); const s=document.createElement('span'); s.innerHTML=`${NAME[t]} <small>còn ${cnt[t]}</small>`; b.appendChild(s);
+    const w=document.createElement('span'); w.className='pchip'; w.appendChild(chip(col,t)); const k=document.createElement('b'); k.textContent=cnt[t]; w.appendChild(k); b.appendChild(w); const s=document.createElement('span'); s.textContent=NAME[t]; b.appendChild(s); b.title=`${NAME[t]}, còn ${cnt[t]}`;
     b.onclick=()=>{closePicker(); play(m,t);}; row.appendChild(b);});
+  sel=-1; selMoves=[]; render();
+  const tr=((m&127)/9)|0, onTop=(flip?9-tr:tr)<5; $('picker').classList.toggle('bottom',onTop); $('picker').classList.toggle('top',!onTop);
   $('picker').hidden=false; row.querySelector('button').focus();
 }
 function closePicker(){pending=null; $('picker').hidden=true;}
@@ -1821,7 +1829,7 @@ $('anTime').onchange=e=>{cfg.anTime=+e.target.value; saveCfg(); if(AN.on){anStop
 $('reveal').onchange=e=>{cfg.reveal=e.target.value; saveCfg(); newGame();};
 $('overNew').onclick=newGame;
 $('overView').onclick=()=>{overHidden=true; renderStatus();};
-$('pickCancel').onclick=()=>{closePicker(); sel=-1; selMoves=[]; renderMarks();};
+$('pickCancel').onclick=()=>{closePicker(); sel=-1; selMoves=[]; render();};
 $('undoBtn').onclick=undo;
 $('sound').onchange=e=>{SND.mode=e.target.value; try{localStorage.setItem('ctu-sound',SND.mode);}catch(_){} if(SND.mode==='off'){try{speechSynthesis.cancel();}catch(_){}} else sfx('move',{cap:false,rev:false,chk:SND.mode==='voice',over:null});};
 document.addEventListener('keydown',e=>{
