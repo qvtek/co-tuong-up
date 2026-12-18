@@ -1038,17 +1038,19 @@ function getWorker(){
     worker.onmessage=e=>{const d=e.data; if(d.info||d.id!==reqId)return; thinking=false;
       const col=G.turn, ms=legal(G.B.slice(),col);
       let m=ms.includes(d.m)?d.m:ms[0];
-      if(m!=null)play(m,m===d.m&&d.ty?TNAME[d.ty]:null); else render();};
+      if(m!=null)aiPlay(m,m===d.m&&d.ty?TNAME[d.ty]:null); else render();};
     worker.onerror=()=>{worker=null; fallbackAI();};
   }catch(e){worker=null;}
   return worker;
 }
-function fallbackAI(){setTimeout(()=>{const m=think(G.turn,Math.min(cfg.level,3)); thinking=false; if(m!=null)play(m); else render();},50);}
+function fallbackAI(){setTimeout(()=>{const m=think(G.turn,Math.min(cfg.level,3)); thinking=false; if(m!=null)aiPlay(m); else render();},50);}
+// Kiểu Tự chọn quân: máy đi quân úp thì người chơi chọn luôn mặt lật cho máy (anh Quyên đổi ngày 18/12).
+function aiPlay(m,ty){if(cfg.reveal==='choose'&&G.B[m>>7]&&G.B[m>>7].hid){render(); openPicker(m,true);} else play(m,ty);}
 // What the side to move knows: its own captured face-down pieces stay unknown to it.
 function engineReq(S,turn){
   const pool=[0,1].map(si=>{const arr=[0,0,0,0,0,0,0,0]; const sc=si?'b':'r'; ((cfg.reveal==='choose'&&sc===turn)?choosePool(sc,S):hiddenPool(sc,turn,S)).forEach(t=>arr[TI[t]]++); return arr;});
   const hv=pool.map(a=>{let n=0,s=0; a.forEach((c,t)=>{n+=c;s+=c*BVAL[t];}); return n?s/n:0;});
-  return {board:encodeBoard(S),hist:S.pos.slice(-400).map(e=>({b:e.b,chk:e.chk})),choose:cfg.reveal==='choose',side:turn==='r'?0:1,ply:S.log.length,pool,hv};
+  return {board:encodeBoard(S),hist:S.pos.slice(-400).map(e=>({b:e.b,chk:e.chk})),choose:false,side:turn==='r'?0:1,ply:S.log.length,pool,hv};
 }
 function maybeAI(force){
   if(SU.on||G.over||thinking)return;
@@ -1327,12 +1329,14 @@ svg.addEventListener('click',e=>{
   if(flip){r=9-r;c=8-c;} if(SU.on)setupClick(r,c); else onSquare(r,c);
 });
 let pending=null;
-function openPicker(m){
+function openPicker(m,forAI){
   const col=G.turn, cnt={}; choosePool(col).forEach(t=>cnt[t]=(cnt[t]||0)+1);
   const types=['r','c','h','e','a','p'].filter(t=>cnt[t]);
   if(types.length===1){play(m,types[0]);return;}
   pending=m; const row=$('pickRow'); row.innerHTML='';
-  $('pickSub').textContent=`Quân úp của ${SIDE[col]} sẽ lật thành quân bạn chọn. Quân bị ăn khi còn úp là quân ngẫu nhiên.`;
+  $('pickTitle').textContent=forAI?`Máy đi ${notate(m,col)}: chọn quân lật`:'Chọn quân để lật';
+  $('pickSub').textContent=forAI?`Máy đi quân úp. Chọn quân ${SIDE[col]} lật ra là quân gì.`:`Quân úp của ${SIDE[col]} sẽ lật thành quân bạn chọn. Quân bị ăn khi còn úp là quân ngẫu nhiên.`;
+  $('pickCancel').hidden=!!forAI;
   types.forEach(t=>{const b=document.createElement('button'); b.className='pickBtn'; b.type='button';
     b.appendChild(chip(col,t)); const s=document.createElement('span'); s.innerHTML=`${NAME[t]} <small>còn ${cnt[t]}</small>`; b.appendChild(s);
     b.onclick=()=>{closePicker(); play(m,t);}; row.appendChild(b);});

@@ -17,7 +17,7 @@ Cờ tướng úp chơi ngay trên trình duyệt, chỉ một file `index.html`
 - Quét bàn cờ: trên máy tính bấm nút là chụp màn hình rồi kéo khung quanh bàn cờ, trên điện thoại thì mở camera canh bàn cờ vào khung rồi chụp. Vẫn chọn ảnh có sẵn hoặc dán ảnh (Ctrl+V) được. Máy nhận ra quân úp, quân ngửa rồi đưa vào Sắp quân để sửa lại cho đúng. Chỗ nào bạn sửa thì máy nhớ kiểu chữ đó, lần sau quét ảnh cùng app sẽ nhận đúng hơn
 - Chép FEN, dán FEN (quân úp ghi là `X`/`x`), chép biên bản
 - Tua lại ván: xem từng nước cũ, đi tiếp từ một nước bất kỳ
-- Lật quân tự động (ngẫu nhiên) hoặc tự chọn quân
+- Lật quân tự động (ngẫu nhiên) hoặc tự chọn quân. Ở kiểu tự chọn, bạn chọn mặt lật cho cả hai bên, kể cả quân của máy, tiện nhập lại ván đánh ở chỗ khác
 - Bảng đếm quân úp: bấm vào để bớt hay thêm số quân còn úp (ví dụ khi quét bàn cờ ván khác). Máy tính xác suất lật quân và nước đi theo số mới
 - Ăn quân úp thì bên ăn được xem quân đó là gì, bên bị ăn thì không biết
 - Cấm chiếu mãi: chiếu lặp 3 lần bị xử thua. Lặp nước mà không ai chiếu mãi thì lặp 5 lần mới xử hoà

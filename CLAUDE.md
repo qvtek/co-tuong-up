@@ -21,7 +21,7 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 
 - Luật cờ tướng chuẩn. Ngoài Tướng, mọi quân đều xếp úp ở vị trí ban đầu và được xáo ngẫu nhiên.
 - Quân úp đi theo quân gốc của ô nó đứng lúc đầu ván. Lật ra quân gì thì từ đó đi theo quân đó.
-- Lật quân có 2 kiểu, chọn trong cài đặt: **Tự động** (bốc ngẫu nhiên) và **Tự chọn quân** (người đi chọn từ những quân còn lại). Ở kiểu tự chọn, máy cũng chọn quân lật có lợi nhất cho nó.
+- Lật quân có 2 kiểu, chọn trong cài đặt: **Tự động** (bốc ngẫu nhiên) và **Tự chọn quân**: người chơi chọn mặt lật cho cả hai bên, kể cả khi máy đi quân úp (`aiPlay` mở bảng chọn), máy không tự chọn nữa (anh Quyên đổi ngày 18/12). Engine tính nước lật theo trung bình các mặt còn lại (`choose:false`).
 - **Ăn quân úp:** bên ăn được thấy quân bị ăn là quân gì, bên bị ăn thì không thấy.
 - **Chiếu dai:** lặp thế cờ 3 lần mà một bên chiếu liên tục thì bên đó thua. Lặp thường (không ai chiếu dai) thì 5 lần mới xử hoà (anh Quyên đổi ngày 17/12).
 - Engine tính chiếu dai bị xử thua như bị chiếu bí ngay tại đó, nên sắp thua thì máy chống tiếp bằng biến dài nhất chứ không chiếu dai để bị xử thua.
