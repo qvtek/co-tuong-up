@@ -481,6 +481,10 @@ Out think(const Req& rq, const std::function<void(const std::string&)>& emit) {
     if (stopped) {
       if (!done.empty() && done[0] == &root[0]) {
         RootMove* b = done[0]; for (auto* x : done) if (x->v > b->v) b = x;
+        // the old best just dropped hard (e.g. now seen to be mated): moves not searched again keep their
+        // previous value, so do not pick a move just found to lose
+        if (depth > 1 && root[0].v < bestScore - 30)
+          for (auto& x : root) if (std::find(done.begin(), done.end(), &x) == done.end() && x.v > b->v) b = &x;
         best = b->m; bestTy = b->ty; bestScore = b->v;
       }
       break;
