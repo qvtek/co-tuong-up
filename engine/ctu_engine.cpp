@@ -455,6 +455,9 @@ Out think(const Req& rq, const std::function<void(const std::string&)>& emit) {
       RootMove& x = root[0];
       double v = M.asp([&](double a, double b) { return M.rootMove(x, s, depth, a, b); }, depth > 1, x.v - x.n);
       x.v = v + x.n; done.push_back(&x);
+      // the best move just dropped hard at this depth: take up to twice the time to finish the depth
+      if (!rq.analyze && depth > 1 && x.v < bestScore - 30) {
+        auto ext = t0 + std::chrono::milliseconds(rq.time * 2); if (ext > sh.deadline) sh.deadline = ext; }
     } catch (Stop&) { stopped = true; }
     if (!stopped) {
       std::atomic<size_t> next{1};
