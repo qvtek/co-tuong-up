@@ -437,7 +437,7 @@ Out think(const Req& rq, const std::function<void(const std::string&)>& emit) {
   auto elapsed = [&] { return (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count(); };
   auto totalNodes = [&] { long long n = 0; for (auto& t : th) n += t->nodes; return n; };
   int best = root[0].m, bestTy = 0, bestDepth = 0; double bestScore = 0;
-  std::vector<RootMove> snap; bool haveSnap = false;
+  std::vector<RootMove> snap, prev; bool haveSnap = false;
 
   // Iterative deepening. The first (best so far) root move is searched by the main thread; the rest
   // are handed out to all threads, each with its own board, sharing the transposition table.
@@ -494,7 +494,7 @@ Out think(const Req& rq, const std::function<void(const std::string&)>& emit) {
     }
     std::stable_sort(root.begin(), root.end(), [](const RootMove& a, const RootMove& b) { return a.v > b.v; });
     best = root[0].m; bestTy = root[0].ty; bestDepth = depth; bestScore = root[0].v;
-    snap = root; haveSnap = true;
+    prev = snap; snap = root; haveSnap = true;
     if (rq.analyze) {
       json::Writer w; w.beginObj(); w.key("id").num(rq.id); w.key("info").boolean(true); w.key("depth").num(depth);
       w.key("nodes").num((double)totalNodes()); w.key("ms").num(elapsed()); w.key("lines").beginArr();
@@ -510,10 +510,14 @@ Out think(const Req& rq, const std::function<void(const std::string&)>& emit) {
   }
   out.nodes = totalNodes();
   // opening: pick at random among moves close to the best, so games differ
-  if (vary && haveSnap && std::fabs(bestScore) < MATE - 300) {
-    std::vector<RootMove> cand; for (auto& x : snap) if (x.v >= bestScore - vary) cand.push_back(x);
+  // compare values from the same completed depth only; if a partial depth changed the best move, play it
+  if (vary && haveSnap && best == snap[0].m && std::fabs(snap[0].v) < MATE - 300) {
+    // a candidate must be close to the best at both of the last two depths, not just thanks to a shallow search
+    double top = snap[0].v, ptop = prev.empty() ? 0 : prev[0].v;
+    auto ok = [&](int m) { if (prev.empty()) return true; for (auto& y : prev) if (y.m == m) return y.v >= ptop - vary; return false; };
+    std::vector<RootMove> cand; for (auto& x : snap) if (x.v >= top - vary && ok(x.m)) cand.push_back(x);
     if (cand.size() > 1) {
-      double tw = 0; std::vector<double> w; for (auto& x : cand) { double k = std::exp((x.v - bestScore) / (vary / 2.0)); tw += k; w.push_back(k); }
+      double tw = 0; std::vector<double> w; for (auto& x : cand) { double k = std::exp((x.v - top) / (vary / 2.0)); tw += k; w.push_back(k); }
       double r = U(rng) * tw; RootMove pick = cand[0];
       for (size_t i = 0; i < cand.size(); i++) { r -= w[i]; if (r <= 0) { pick = cand[i]; break; } }
       out.m = pick.m; out.ty = pick.ty; out.depth = bestDepth; out.score = pick.v; return out;
