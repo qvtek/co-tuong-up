@@ -26,3 +26,13 @@ Mỗi mục trong sổ là `[nước, điểm]`, điểm tính cho bên đang đ
 - Ngày 17/12, engine viết lại (bảng tính sẵn, PVS, LMR, bỏ sớm khi lật quân): 100 ms mỗi nước thắng bản cũ 65%, 500 ms thắng 33–12 hoà 3, nhanh gấp khoảng 12 lần. Thắng bản có `flipTy` (lật quân trong cây theo hash) 88–11, nên bản đó bị thay luôn. Thử thêm an toàn tướng theo lực tấn công của đối phương thì thua 47%, nên bỏ.
 - Ngày 17/12, thử cho quân vừa lật trong cây tính lấy từng mặt có thể lật ra rồi tính trung bình theo `pool` (như ở gốc), thay cho quân `UNK` đứng yên. Đều thua bản đang dùng: tối đa 1 lần mỗi nhánh khi còn ≥4 tầng thì 35–59 (200 ms) và 11–27 (1 giây); khi còn ≥3 tầng thì 26–69; chỉ ở nước trả lời ngay sau gốc thì 45–52. Lý do: mỗi lần lật nhân nhánh lên khoảng 6, mất 3–4 tầng độ sâu, mà độ sâu đáng hơn. Cùng với kết quả `flipTy` ở trên, giữ quân `UNK` đứng yên.
 - Ngày 17/12, engine C++ (`engine/`), cùng thuật toán: 1 luồng, 200 ms mỗi nước thắng engine JS 57–40 hoà 3. Chia nước gốc cho 4 luồng thắng 1 luồng 19–10 hoà 1 (300 ms). Cách lazy SMP (mọi luồng cùng tính gốc, chỉ chung bảng chuyển vị) thì 4 luồng chỉ hơn 1 luồng 15–13, nên bỏ.
+
+## Thử app
+
+- `thu-app.js`: bấm thử trang như đang chạy trong app, với Pikafish và engine C++ thật, kể cả lúc Pikafish chết, treo hay không có. Dịch Pikafish cờ úp trên Linux: lấy commit trong `engine/PIKAFISH`, vào `src` chạy `make build ARCH=x86-64-avx2`, ra file `PikaJieQi`.
+
+```bash
+node tools/thu-app.js <PikaJieQi> engine/build/ctu-engine
+```
+
+- `thu-android.sh`, `thu-windows.js`: GitHub Actions chạy sau khi build, cài app lên máy ảo Android và máy Windows rồi bấm thử.

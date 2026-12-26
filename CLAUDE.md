@@ -8,11 +8,13 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 - Chạy trên GitHub Pages: https://qvtek.github.io/co-tuong-up/. Đẩy lên `main` là trang tự cập nhật sau khoảng 1 phút.
 - Chủ repo là anh Quyên (`qvtek`). Anh nhắn tiếng Việt, xưng "tao", gọi Claude là "mày". Claude trả lời cũng xưng "tao" và gọi anh là "mày", không dùng "anh/tôi". Viết ngắn gọn, giọng tự nhiên, đừng nghe như AI.
 - Danh sách tính năng cho người chơi coi nằm trong `README.md`. Thêm hay bớt tính năng thì sửa luôn file đó.
-- Có thêm app Android và Windows (anh Quyên đồng ý ngày 17/12). Bản web vẫn là một file `index.html` như cũ; app dùng lại đúng file đó, chỉ thay engine JS bằng engine C++ chạy trên máy:
+- Có thêm app Android và Windows (anh Quyên đồng ý ngày 17/12). Bản web vẫn là một file `index.html` như cũ; app dùng lại đúng file đó, chỉ thay engine JS bằng engine chạy trên máy: Pikafish cờ úp cho mức Khó, Cao thủ và Phân tích, engine C++ của repo cho mức Dễ, Vừa và để dự phòng:
   - `engine/`: engine C++ (xem `engine/README.md`). Nhận và trả cùng tin nhắn JSON với Web Worker.
+  - `engine/PIKAFISH`: commit Pikafish đang dùng (nhánh `jieqi_old`, chấm điểm bằng công thức, không có mạng nơ-ron). `engine/build-pika-*.sh` dịch cho Android (arm64, x86_64) và Windows (AVX2, SSE4.1). Máy Android 32-bit không có bản này nên dùng engine C++.
+  - Pikafish chạy thành tiến trình riêng: `Engine.java` và `engine.rs`. Trang nói chuyện UCI qua `NATIVE.pika([dòng, ...])` (null là mở engine), nhận về qua `window.__uci([...])`, `window.__uciExit()`. Phần nối là khối `PK` trong `index.html`: nhận đúng tin nhắn như Web Worker, mỗi lúc tính một thế, nước của ván chen trước phân tích, trục trặc gì thì chuyển sang engine C++. `pkPosition()` chặn thế cờ Pikafish không nhận, đừng bỏ.
   - `app/android/`: project Gradle, WebView nạp `index.html` + thư viện C++ qua JNI. Máy ở đây không build được Android, chỉ build trên GitHub Actions.
   - `app/desktop/`: app Tauri 2 (Rust), C++ biên dịch thẳng vào. Build thử trên Linux được: `cd app/desktop && npm install && npx tauri build --bundles deb`.
-  - `.github/workflows/app.yml`: đẩy lên `main` là build APK và bộ cài Windows, đưa lên release `app-latest`.
+  - `.github/workflows/app.yml`: đẩy lên `main` hay nhánh `claude/**` là build APK và bộ cài Windows, chạy thử trên máy ảo Android (`tools/thu-android.sh`) và máy Windows (`tools/thu-windows.js`). Chỉ `main` mới đưa lên release `app-latest`.
   - Trong `index.html`, `NATIVE` / `makeWorker()` thấy `window.CtuNative` (Android) hoặc `window.__TAURI__` (Windows) thì gửi yêu cầu cho engine C++, câu trả lời về qua `window.__ctuEngine(kênh, tin)`. Không có thì dùng Web Worker như cũ.
   - Sửa thuật toán engine thì sửa cả bản JS lẫn bản C++.
   - Báo cập nhật (`checkUpdate()`): chỉ chạy trong app. Số bản = số lần chạy workflow (`github.run_number`): Android là `versionCode`, Windows là biến `CTU_BUILD` lúc build. Ghi chú của release có dòng `Bản build: N`; mở app thấy N lớn hơn bản đang cài thì hiện bảng, bấm là mở link tải APK hoặc bộ cài. Đừng xoá dòng đó trong `app.yml`. Bản web không gọi ra ngoài.
@@ -66,12 +68,13 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 3. Kiểm tra cú pháp: tách từng khối `<script>` ra file `.js`, chạy `node --check` cho từng file.
 4. Mở trang bằng Playwright ở cỡ màn hình điện thoại (khoảng 390×844), bấm thử tính năng vừa sửa rồi chụp màn hình coi. Phần lớn người chơi dùng điện thoại.
 5. Sửa engine thì cho engine chạy thử vài thế cờ trong Node để coi có chạy không, có nhanh không.
-6. Commit với tác giả `Claude <noreply@anthropic.com>`, message tiếng Việt ngắn gọn, thêm dòng `Co-Authored-By`. Rồi đẩy lên `main`.
+   Sửa phần nối với Pikafish thì chạy `tools/thu-app.js` (xem `tools/README.md`).
+6. Commit với tác giả `Claude <noreply@anthropic.com>`, message tiếng Việt ngắn gọn, thêm dòng `Co-Authored-By`. Đẩy lên nhánh riêng, muốn gộp vào `main` thì hỏi anh Quyên trước.
 7. Báo lại cho anh Quyên ngắn gọn: đổi những gì, đã test ra sao.
 
 ## Đừng làm
 
 - Không lấy code, engine, sổ khai cuộc, hình ảnh hay âm thanh từ app của người khác (như app cờ úp Lại Lý Huynh, Thiên Thiên Tượng Kỳ). Chỉ học ý tưởng qua ảnh chụp hay mô tả rồi tự làm lại.
 - Riêng APK của LLH: không lấy engine, sổ khai cuộc, hình ảnh hay giao diện từ APK để đưa vào game. Mở APK để kiểm tra an toàn hoặc xem app xin quyền gì thì được.
-- Không dùng engine GPL như Pikafish trong repo này.
+- Không bỏ phần "Giới thiệu, bản quyền" trong menu và file `LICENSE`. Repo theo GPL v3 từ ngày 26/12/2026 (anh Quyên đồng ý) để kèm được Pikafish.
 - Không đổi luật chơi ở trên khi chưa được anh Quyên đồng ý.

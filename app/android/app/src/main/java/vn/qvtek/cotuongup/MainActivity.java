@@ -19,7 +19,8 @@ import java.util.Locale;
 
 // The game page (same index.html as the website) in a WebView. The page finds window.CtuNative and
 // sends its engine requests here instead of to its JavaScript worker; the C++ engine answers through
-// window.__ctuEngine(channel, message).
+// window.__ctuEngine(channel, message). Pikafish (see Engine) is asked over UCI, its lines come back through
+// window.__uci([...]), window.__uciExit() when it ends by itself.
 public class MainActivity extends Activity {
     static { System.loadLibrary("ctu"); }
 
@@ -30,6 +31,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_FILE = 1, REQ_CAMERA = 2;
     private WebView web;
+    private Engine pika;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingPermission;
     // "Chiếu tướng!" read by the phone's text-to-speech: Vietnamese if installed, else Chinese, else nothing
@@ -73,6 +75,10 @@ public class MainActivity extends Activity {
             tts.setPitch(0.9f);
         });
         nativeInit();
+        pika = new Engine(this, new Engine.Listener() {
+            @Override public void lines(String json) { js("window.__uci&&window.__uci(" + json + ")"); }
+            @Override public void exit() { js("window.__uciExit&&window.__uciExit()"); }
+        });
         if (state != null) web.restoreState(state);
         else web.loadUrl("file:///android_asset/index.html");
     }
@@ -83,7 +89,15 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript("window.__ctuEngine&&window.__ctuEngine(" + ch + "," + line + ")", null));
     }
 
+    private void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
+
+    @Override protected void onPause() { super.onPause(); pika.pause(); }
+
+    @Override protected void onResume() { super.onResume(); pika.resume(); }
+
     private class Bridge {
+        @JavascriptInterface public void pikaStart() { pika.start(); }
+        @JavascriptInterface public void pikaSend(String line) { if (line != null) pika.send(line); }
         @JavascriptInterface public void post(int ch, String req) { nativePost(ch, req); }
         @JavascriptInterface public void stop(int ch) { nativeStop(ch); }
         @JavascriptInterface public int threads() { return nativeThreads(); }
@@ -105,6 +119,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        pika.close();
         if (tts != null) tts.shutdown();
         super.onDestroy();
     }

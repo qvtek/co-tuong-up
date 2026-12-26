@@ -1,11 +1,14 @@
 // Desktop app: the game page in a window, engine requests go to the C++ engine (all CPU cores).
 // The page calls engine_post/engine_stop/engine_threads; replies come back through
-// window.__ctuEngine(channel, message), the same as in the Android app.
+// window.__ctuEngine(channel, message), the same as in the Android app. Pikafish is a separate process (engine.rs).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod engine;
+
+use engine::Engine;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::sync::OnceLock;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
 extern "C" {
     fn ctu_init(cb: extern "C" fn(c_int, *const c_char, *mut c_void), user: *mut c_void);
@@ -40,6 +43,17 @@ fn engine_threads() -> i32 {
     unsafe { ctu_threads() }
 }
 
+// lines for Pikafish, in order; null means "start the engine"
+#[tauri::command]
+fn pika(eng: State<Engine>, ops: Vec<Option<String>>) {
+    for op in ops {
+        match op {
+            None => eng.start(),
+            Some(line) => eng.send(line),
+        }
+    }
+}
+
 // build number set by GitHub Actions (run number); 0 for a local build, which never asks to update
 #[tauri::command]
 fn app_build() -> i32 {
@@ -65,9 +79,23 @@ fn main() {
         .setup(|app| {
             let _ = APP.set(app.handle().clone());
             unsafe { ctu_init(on_line, std::ptr::null_mut()) };
+            let dir = app.path().resource_dir()?.join("engine");
+            let handle = app.handle().clone();
+            app.manage(Engine::new(dir, move |js| {
+                if let Some(w) = handle.get_webview_window("main") {
+                    let _ = w.eval(js);
+                }
+            }));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_post, engine_stop, engine_threads, app_build, open_url])
-        .run(tauri::generate_context!())
-        .expect("không mở được cửa sổ");
+        .invoke_handler(tauri::generate_handler![engine_post, engine_stop, engine_threads, app_build, open_url, pika])
+        .build(tauri::generate_context!())
+        .expect("không mở được cửa sổ")
+        .run(|app, e| {
+            if let tauri::RunEvent::Exit = e {
+                if let Some(p) = app.try_state::<Engine>() {
+                    p.close();
+                }
+            }
+        });
 }

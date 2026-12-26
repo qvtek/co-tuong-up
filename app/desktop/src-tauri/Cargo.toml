@@ -3,12 +3,14 @@ name = "co-tuong-up"
 version = "1.0.0"
 edition = "2021"
 description = "Cờ tướng úp"
+license = "GPL-3.0-only"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 cc = "1"
 
 [dependencies]
+serde_json = "1"
 tauri = { version = "2", features = [] }
 
 # The Rust part is only the window shell (the engine is C++, built by build.rs with -O3),

@@ -379,6 +379,7 @@ body.desk{overflow:hidden}
       <div class="field"><label for="sound">Âm thanh</label><select id="sound"><option value="voice">Bật, có giọng đọc</option><option value="fx">Chỉ tiếng quân</option><option value="off">Tắt</option></select></div>
     </div>
     <p class="note" id="engInfo" hidden></p>
+    <button type="button" id="aboutBtn">Giới thiệu, bản quyền</button>
     <button type="button" id="drawerClose">Đóng</button>
   </div>
 </div>
@@ -1009,15 +1010,72 @@ let worker=null, reqId=0;
 // Replies arrive through window.__ctuEngine(channel, message).
 const NATIVE=(()=>{
   const A=window.CtuNative;
-  if(A)return {app:'android', post:(ch,s)=>A.post(ch,s), stop:ch=>A.stop(ch), threads:async()=>A.threads(), build:async()=>A.build?A.build():0, open:u=>A.open&&A.open(u)};
+  if(A)return {app:'android', post:(ch,s)=>A.post(ch,s), stop:ch=>A.stop(ch), threads:async()=>A.threads(), build:async()=>A.build?A.build():0, open:u=>A.open&&A.open(u), pika:A.pikaStart?ops=>{for(const o of ops)o==null?A.pikaStart():A.pikaSend(o);}:null};
   const T=window.__TAURI__; if(T&&T.core&&T.core.invoke)return {app:'windows', post:(ch,s)=>T.core.invoke('engine_post',{ch,req:s}), stop:ch=>T.core.invoke('engine_stop',{ch}), threads:()=>T.core.invoke('engine_threads'),
-    build:()=>T.core.invoke('app_build').catch(()=>0), open:u=>T.core.invoke('open_url',{url:u})};
+    build:()=>T.core.invoke('app_build').catch(()=>0), open:u=>T.core.invoke('open_url',{url:u}), pika:ops=>T.core.invoke('pika',{ops})};
   return null;})();
 const nativeCh={}; let nativeSeq=0;
 window.__ctuEngine=(ch,d)=>{const w=nativeCh[ch]; if(!w)return; if(typeof d==='string')d=JSON.parse(d); if(!d.info)delete nativeCh[ch]; if(w.onmessage)w.onmessage({data:d});};
 let NTH=0, ENG_SEEN='';
-function engLabel(){return NATIVE?`engine C++${NTH?`, ${NTH} luồng`:''}`:ENG_SEEN==='wasm'?'engine WebAssembly':ENG_SEEN==='js'?'engine JS':'';}
-if(NATIVE){const e=$('engInfo'); let NB=0; const show=()=>{e.textContent=`Máy đang dùng engine C++ chạy thẳng trên thiết bị${NTH?`, ${NTH} luồng`:''}. Thiết bị càng mạnh thì máy đánh càng hay.${NB?` App bản ${NB}.`:''}`; e.hidden=false;}; try{Promise.resolve(NATIVE.build()).then(n=>{NB=+n||0; show();}).catch(()=>{});}catch(_){}
+// Pikafish for dark chess, a separate program inside the apps, spoken to over UCI. It answers the same requests as the
+// other engines and is used for the strong levels and the analysis; Dễ and Vừa keep the C++ engine, so they stay easy.
+// Whatever goes wrong here, the request goes to the C++ engine instead.
+const PK={ok:false,on:!!(NATIVE&&NATIVE.pika),started:false,q:[],cur:null,fails:0,out:[],busy:false,timer:0};
+async function pkSend(...ops){ // calls to the shell may overtake each other on Windows: one at a time
+  PK.out.push(...ops); if(PK.busy)return; PK.busy=true;
+  while(PK.out.length){const o=PK.out; PK.out=[]; try{await NATIVE.pika(o);}catch(e){console.error(e);}} PK.busy=false;}
+const pkSq=i=>'abcdefghi'[i%9]+(9-Math.floor(i/9)), pkUci=m=>pkSq(m>>7)+pkSq(m&127);
+const pkMove=u=>/^[a-i]\d[a-i]\d/.test(u||'')?((9-u[1])*9+'abcdefghi'.indexOf(u[0]))<<7|((9-u[3])*9+'abcdefghi'.indexOf(u[2])):-1;
+// "position ..." for a request, or null when Pikafish can't take it (a face-down piece away from its own starting square...)
+function pkPosition(d){
+  const H=d.hist.length?d.hist.map(e=>e.b):[d.board], CH=' kabnrcp', mv=[]; let a=H.length-1;
+  if(H[a].join()!==d.board.join())return null;
+  // go back over the quiet moves, so that it sees repeated positions
+  for(;a>0;a--){const x=H[a-1],y=H[a], df=[]; for(let i=0;i<90;i++)if(x[i]!==y[i])df.push(i); if(df.length!==2)break;
+    const f=df.find(i=>x[i]&&!y[i]), t=df.find(i=>i!==f); if(f==null||x[t]||y[t]!==x[f]||(x[f]&15)>8||(x[f]>>4)!==((H.length-a)%2?1-d.side:d.side))break; mv.unshift(pkSq(f)+pkSq(t));}
+  const B=H[a], side=(H.length-1-a)%2?1-d.side:d.side, hid=[0,0], king=[0,0]; let f='';
+  for(let i=0;i<90;i++){const v=B[i], c=v>>4, k=v&15; if(i&&i%9===0)f+='/'; if(!v){f+='1';continue;}
+    if(k>8){const s=SLOT[c?'b':'r'][i]; if(!s||TI[s]!==k-8)return null; hid[c]++; f+=c?'x':'X';} else {if(k===1)king[c]++; f+=c?CH[k]:CH[k].toUpperCase();}}
+  if(king[0]!==1||king[1]!==1)return null; let rest='';
+  for(const c of[0,1]){let n=0; for(const k of[5,6,2,3,4,7]){const x=Math.min(5,d.pool[c][k]||0); n+=x; if(x)rest+=(c?CH[k]:CH[k].toUpperCase())+x;} if(n<hid[c])return null;}
+  return `position fen ${f.replace(/1+/g,x=>x.length)} ${side?'b':'w'} ${rest||'-'} 0 1${mv.length?' moves '+mv.join(' '):''}`;
+}
+function pkPump(){
+  if(PK.cur||!PK.q.length)return;
+  if(!PK.started){PK.started=true; PK.ok=false; pkWatch(15000);
+    Promise.resolve(NATIVE.threads()).catch(()=>1).then(n=>{n=Math.max(1,+n||1); n=NATIVE.app==='android'?Math.ceil(n/2):Math.max(1,n-1); // leave some cores to the page
+      PK.th=n; pkSend(null,'uci','setoption name Threads value '+n,'setoption name Hash value '+(NATIVE.app==='android'?64:256),'isready');}); return;}
+  if(!PK.ok)return;
+  const j=PK.cur=PK.q.shift(), d=j.d; j.lines=[]; j.depth=0; j.nodes=0; j.pv=d.analyze?d.multi||3:d.vary&&d.ply<d.varyPly?4:1;
+  pkWatch(d.time+10000); pkSend('setoption name MultiPV value '+j.pv,j.pos,'go movetime '+d.time);
+}
+function pkWatch(ms){clearTimeout(PK.timer); if(ms)PK.timer=setTimeout(()=>{console.error('Pikafish không trả lời'); window.__uciExit();},ms);}
+function pkOld(j){if(!j.dead)NATIVE.post(j.ch,JSON.stringify(j.d));}
+function pkStop(ch){PK.q=PK.q.filter(j=>j.ch!==ch); const j=PK.cur; if(j&&j.ch===ch&&!j.dead){j.dead=true; if(!j.back){pkWatch(10000); pkSend('stop');}}}
+const pkVal=(k,x)=>k==='cp'?Math.round(x*.6)/10:x>0?MATE-2*x+1:-(MATE-2*Math.abs(x)); // the app counts a pawn as 10
+window.__uci=a=>{ let dirty=false; const say=j=>window.__ctuEngine(j.ch,{id:j.d.id,info:true,depth:j.depth,lines:j.lines.filter(Boolean)});
+  for(const s of a){const j=PK.cur;
+    if(s==='readyok'){PK.ok=true; pkWatch(0); pkPump();}
+    else if(s.startsWith('info ')){if(!j||j.dead)continue; const m=/ depth (\d+)(?: seldepth \d+)?(?: multipv (\d+))? score (cp|mate) (-?\d+)( lowerbound| upperbound)?(?:.*? nodes (\d+))?.*? pv (.+)$/.exec(s); if(!m||m[5])continue;
+      const pv=m[7].trim().split(' ').map(pkMove); if(pv[0]<0)continue; j.depth=+m[1]; j.nodes=+m[6]||0; j.lines[(+m[2]||1)-1]={m:pv[0],v:pkVal(m[3],+m[4]),pv}; dirty=true;}
+    else if(s.startsWith('bestmove')&&j){PK.cur=null; pkWatch(0); PK.fails=0; dirty=false;
+      if(j.back&&!j.dead)PK.q.push({ch:j.ch,d:j.d,pos:j.pos});
+      else if(!j.dead){const L=j.lines.filter(Boolean); let b=pkMove(s.split(' ')[1]), l=L.find(x=>x.m===b)||L[0];
+        if(b<0)pkOld(j); else {if(j.d.analyze)say(j);
+          else if(j.pv>1&&L.length>1&&Math.abs(L[0].v)<30){const c=L.filter(x=>x.v>=L[0].v-j.d.vary); l=c[Math.floor(Math.random()*c.length)]; b=l.m;} // the first moves differ from game to game
+          window.__ctuEngine(j.ch,{id:j.d.id,m:b,ty:0,depth:j.depth,score:l?l.v:0,nodes:j.nodes});}}
+      pkPump();}}
+  if(dirty&&PK.cur&&!PK.cur.dead&&PK.cur.d.analyze)say(PK.cur);};
+window.__uciExit=()=>{ // it died or hangs: everything waiting goes to the C++ engine, the next request starts it again
+  if(!PK.on)return; pkWatch(0); const w=[PK.cur,...PK.q].filter(Boolean); PK.cur=null; PK.q=[]; PK.started=PK.ok=false;
+  if(++PK.fails>=3){PK.on=false; if(window.__engShow)window.__engShow();} w.forEach(pkOld);};
+function engPost(ch,d){
+  const pos=PK.on&&(d.analyze||d.maxDepth>=60)?pkPosition(d):null; if(!pos){NATIVE.post(ch,JSON.stringify(d)); return;}
+  const j={ch,d,pos}, c=PK.cur;
+  if(d.analyze)PK.q.push(j); else {PK.q.unshift(j); if(c&&c.d.analyze&&!c.dead&&!c.back){c.back=true; pkWatch(10000); pkSend('stop');}} // a move for the game goes before the analysis, which starts over after it
+  pkPump();}
+function engLabel(){return PK.on?`Pikafish${PK.th?`, ${PK.th} luồng`:''}`:NATIVE?`engine C++${NTH?`, ${NTH} luồng`:''}`:ENG_SEEN==='wasm'?'engine WebAssembly':ENG_SEEN==='js'?'engine JS':'';}
+if(NATIVE){const e=$('engInfo'); let NB=0; const show=window.__engShow=()=>{e.textContent=`${PK.on?'Mức Khó, Cao thủ và Phân tích dùng Pikafish. Mức Dễ, Vừa dùng engine C++':'Máy đang dùng engine C++'} chạy thẳng trên thiết bị${NTH?`, ${NTH} luồng`:''}. Thiết bị càng mạnh thì máy đánh càng hay.${NB?` App bản ${NB}.`:''}`; e.hidden=false;}; try{Promise.resolve(NATIVE.build()).then(n=>{NB=+n||0; show();}).catch(()=>{});}catch(_){}
   show(); try{Promise.resolve(NATIVE.threads()).then(n=>{NTH=+n||0; show();}).catch(()=>{});}catch(_){}}
 // App: lúc mở app, hỏi GitHub bản build mới nhất trên release app-latest; mới hơn bản đang cài thì báo cập nhật.
 // Bản web không gọi gì ra ngoài.
@@ -1038,8 +1096,8 @@ async function checkUpdate(){
 if(NATIVE)setTimeout(checkUpdate,1500);
 function makeWorker(){
   if(NATIVE){const ch=++nativeSeq; const w={onmessage:null,onerror:null,
-    postMessage(d){nativeCh[ch]=w; NATIVE.post(ch,JSON.stringify(d));},
-    terminate(){delete nativeCh[ch]; NATIVE.stop(ch);}}; return w;}
+    postMessage(d){nativeCh[ch]=w; engPost(ch,d);},
+    terminate(){delete nativeCh[ch]; pkStop(ch); NATIVE.stop(ch);}}; return w;}
   const w=new Worker(URL.createObjectURL(new Blob([$('engineSrc').textContent,'\n',$('wasmSrc').textContent],{type:'text/javascript'})));
   w.addEventListener('message',e=>{if(e.data&&e.data.eng)ENG_SEEN=e.data.eng;});
   return w;}
@@ -1506,10 +1564,19 @@ function fromFen(str){
 /* ---------- modal, copy ---------- */
 let modalOk=null;
 function openModal(o){
-  $('modalTitle').textContent=o.title; $('modalSub').textContent=o.sub||''; const t=$('modalText'); t.value=o.text||''; t.readOnly=!!o.readOnly; t.hidden=!!o.noText; $('modalCancel').textContent=o.cancel||'Đóng';
+  $('modalTitle').textContent=o.title; $('modalSub').textContent=o.sub||''; const t=$('modalText'); t.value=o.text||''; t.readOnly=!!o.readOnly; t.rows=o.rows||4; t.hidden=!!o.noText; $('modalCancel').textContent=o.cancel||'Đóng';
   $('modalErr').textContent=''; $('modalOk').textContent=o.ok; modalOk=o.onOk||null; $('modal').hidden=false;
   if(!o.noText)setTimeout(()=>{t.focus(); if(o.readOnly)t.select();},30);
 }
+$('aboutBtn').onclick=()=>{closeDrawer(); openModal({title:'Giới thiệu, bản quyền',readOnly:true,rows:13,ok:'Xong',sub:'Phần mềm tự do, phát hành theo giấy phép GPL v3, không kèm bảo hành.',
+  text:`Cờ Tướng Úp © 2026 qvtek
+Giấy phép GNU GPL v3: https://www.gnu.org/licenses/gpl-3.0.html
+Bạn được dùng, sửa và phát hành lại, miễn là cũng theo GPL v3 và kèm mã nguồn.
+Mã nguồn: https://github.com/qvtek/co-tuong-up
+
+App Android và Windows có kèm Pikafish bản cờ úp (GPL v3), phát triển từ Stockfish, không sửa gì.
+Mã nguồn: https://github.com/official-pikafish/Pikafish/tree/23b9466c981f0f3a1133f92de1a6f86406c4eccc
+Bản web không có Pikafish.`});};
 function closeModal(){$('modal').hidden=true; modalOk=null;}
 $('modalOk').onclick=()=>{const r=modalOk?modalOk($('modalText').value):null; if(r)$('modalErr').textContent=r; else closeModal();};
 $('modalCancel').onclick=closeModal; $('modalBg').onclick=closeModal;

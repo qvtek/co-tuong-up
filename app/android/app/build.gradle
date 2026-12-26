@@ -8,6 +8,9 @@ tasks.register('copyWeb', Copy) {
 }
 preBuild.dependsOn 'copyWeb'
 
+// Pikafish, built by engine/build-pika-android.sh
+def pikaDir = rootProject.file('../../engine/build/pika-android')
+
 def ks = rootProject.file('release.keystore')
 
 android {
@@ -43,7 +46,9 @@ android {
             signingConfig ks.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
-    sourceSets { main { assets.srcDirs += webDir } }
+    sourceSets { main { assets.srcDirs += webDir; jniLibs.srcDirs += pikaDir } }
+    // the engine must be a real file on disk to run, not inside the APK
+    packaging { jniLibs { useLegacyPackaging true; keepDebugSymbols += '**/libpikajieqi.so' } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

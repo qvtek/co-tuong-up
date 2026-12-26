@@ -296,6 +296,7 @@ name = "co-tuong-up"
 version = "1.0.0"
 dependencies = [
  "cc",
+ "serde_json",
  "tauri",
  "tauri-build",
 ]
