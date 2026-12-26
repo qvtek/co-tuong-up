@@ -55,8 +55,8 @@ async function open(br,mode,cfg={}){ // mode: ok | thieu (không có file Pikafi
         if(r.startsWith('từ')){refused++; console.log(r); break;} if(r){wrong++; console.log(r); break;}}}
     ok('tự đánh nhiều ván, thế nào Pikafish cũng nhận',!refused&&!wrong&&!s.ctu.length&&n>100,n+' nước, kết quả '+await s.ev("JSON.stringify(G.over)")); await s.close();
   },async()=>{
-    const s=await open(br,'ok'); const v=await s.ev(`(()=>{const q=engineReq(G,'r'),o=pkPosition(q); const a=structuredClone(q); a.board[40]=15; a.hist=[]; const b=structuredClone(q); b.pool[1]=b.pool[1].map(()=>0); const c=structuredClone(q); c.board[4]=0; c.hist=[]; return [o,pkPosition(a),pkPosition(b),pkPosition(c)];})()`);
-    ok('thế khởi đầu đúng FEN',v[0]==='position fen xxxxkxxxx/9/1x5x1/x1x1x1x1x/9/9/X1X1X1X1X/1X5X1/9/XXXXKXXXX w R2C2A2B2N2P5r2c2a2b2n2p5 0 1',v[0]); ok('quân úp sai chỗ, thiếu quân úp, thiếu Tướng: để engine cũ lo',!v[1]&&!v[2]&&!v[3]);
+    const s=await open(br,'ok'); const v=await s.ev(`(()=>{const q=engineReq(G,'r'),o=pkPosition(q); const a=structuredClone(q); a.board[40]=15; a.hist=[]; const b=structuredClone(q); b.pool[1]=b.pool[1].map(()=>0); const e=structuredClone(q); e.pool[0]=[0,0,3,3,3,3,3,3]; const c=structuredClone(q); c.board[4]=0; c.hist=[]; return [o,pkPosition(a),pkPosition(b),pkPosition(c),pkPosition(e)];})()`);
+    ok('thế khởi đầu đúng FEN',v[0]==='position fen xxxxkxxxx/9/1x5x1/x1x1x1x1x/9/9/X1X1X1X1X/1X5X1/9/XXXXKXXXX w R2C2A2B2N2P5r2c2a2b2n2p5 0 1',v[0]); ok('quân úp sai chỗ, thiếu quân úp, dư quân úp, thiếu Tướng: để engine cũ lo',!v[1]&&!v[2]&&!v[3]&&!v[4]);
     ok('điểm quy đổi',await s.ev("pkVal('cp',100)===6&&pkVal('mate',1)===MATE-1&&pkVal('mate',-2)===-(MATE-4)&&pkVal('mate',3)===MATE-5")); await s.close();
   }];
   await Promise.all(jobs.map(j=>j())); await br.close(); console.log(bad?bad+' chỗ rớt':'Đậu hết'); process.exit(bad?1:0);

@@ -28,4 +28,4 @@ Máy tính nước đi ngay trên trình duyệt của bạn, không gọi tới
 
 ## Giấy phép
 
-Phần mềm theo giấy phép GNU GPL v3, xem file `LICENSE`. App Android và Windows có kèm [Pikafish](https://github.com/official-pikafish/Pikafish) bản cờ úp (nhánh `jieqi_old`, GPL v3, không sửa gì); commit đang dùng ghi trong `engine/PIKAFISH`, cách dịch nằm trong `engine/build-pika-android.sh` và `engine/build-pika-windows.sh`.
+Phần mềm theo giấy phép GNU GPL v3, xem file `LICENSE`. App Android và Windows có kèm [Pikafish](https://github.com/official-pikafish/Pikafish) bản cờ úp (nhánh `jieqi_old`, GPL v3); commit đang dùng ghi trong `engine/PIKAFISH`, chỗ sửa là vài lỗi bộ nhớ, ghi trong `engine/pikafish-jieqi.patch`, cách dịch nằm trong `engine/build-pika-android.sh` và `engine/build-pika-windows.sh`.

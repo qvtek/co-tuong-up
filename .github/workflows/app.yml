@@ -35,7 +35,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: engine/build/pika-windows
-          key: pika-windows-${{ hashFiles('engine/PIKAFISH', 'engine/build-pika-windows.sh') }}
+          key: pika-windows-${{ hashFiles('engine/PIKAFISH', 'engine/pikafish-jieqi.patch', 'engine/build-pika-windows.sh') }}
       - name: Build Pikafish (Windows)
         if: steps.pika.outputs.cache-hit != 'true'
         run: |
@@ -53,7 +53,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: engine/build/pika-android
-          key: pika-android-${{ hashFiles('engine/PIKAFISH', 'engine/build-pika-android.sh') }}
+          key: pika-android-${{ hashFiles('engine/PIKAFISH', 'engine/pikafish-jieqi.patch', 'engine/build-pika-android.sh') }}
       - name: Build Pikafish (Android)
         if: steps.pika.outputs.cache-hit != 'true'
         run: engine/build-pika-android.sh engine/build/pika-android

@@ -14,6 +14,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 git init -q "$work"
 git -C "$work" fetch -q --depth 1 "$PIKAFISH_REPO" "$PIKAFISH_COMMIT"
 git -C "$work" checkout -q FETCH_HEAD
+git -C "$work" apply "$here/pikafish-jieqi.patch"
 
 build() { # <abi> <ARCH> <trình dịch>
   mkdir -p "$out/$1"; local f="$out/$1/libpikajieqi.so"

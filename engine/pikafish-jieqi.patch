@@ -1,0 +1,66 @@
+diff --git a/src/position.cpp b/src/position.cpp
+index 6c5fcbb..bd097a6 100644
+--- a/src/position.cpp
++++ b/src/position.cpp
+@@ -37,7 +37,7 @@ namespace Stockfish {
+ namespace Zobrist {
+ 
+   Key psq[PIECE_NB][SQUARE_NB];
+-  Key psqDark[PIECE_NB][5];
++  Key psqDark[PIECE_NB][7];
+   Key side;
+ }
+ 
+@@ -263,6 +263,7 @@ void Position::set_check_info(StateInfo* si) const {
+   si->checkSquares[ADVISOR] = attacks_bb<ADVISOR>(oksq, pieces());
+   si->checkSquares[BISHOP] = attacks_bb<BISHOP>(oksq, pieces());
+   si->checkSquares[KING] = 0;
++  si->checkSquares[ADVISOR_B] = 0;
+ }
+ 
+ 
+@@ -575,6 +576,9 @@ bool Position::getDark(StateInfo& newSt, int& typecount, bool& isDarkDepth) {
+     std::memcpy(&newSt, st, offsetof(StateInfo, key));
+     newSt.previous = st->previous;
+     newSt.previousDark = st;
++    newSt.capturedPiece = st->capturedPiece;
++    newSt.move = st->move;
++    newSt.chased = st->chased;
+     st = &newSt;
+     //++gamePly;
+     //++st->pliesFromNull;
+diff --git a/src/search.cpp b/src/search.cpp
+index a999a7e..4789464 100644
+--- a/src/search.cpp
++++ b/src/search.cpp
+@@ -166,7 +166,7 @@ namespace {
+   }
+ 
+   // Reductions lookup table, initialized at startup
+-  int Reductions[MAX_MOVES]; // [depth or moveNumber]
++  int Reductions[2 * MAX_PLY]; // [depth or moveNumber]
+ 
+   Depth reduction(bool i, Depth d, int mn, Value delta, Value rootDelta) {
+     int r = Reductions[d] * Reductions[mn];
+@@ -237,7 +237,7 @@ namespace {
+ 
+ void Search::init() {
+ 
+-  for (int i = 1; i < MAX_MOVES; ++i)
++  for (int i = 1; i < 2 * MAX_PLY; ++i)
+       Reductions[i] = int((double(redu_3)/double(1000.0) + std::log(Threads.size()) / 2) * std::log(i));
+ }
+ 
+diff --git a/src/timeman.cpp b/src/timeman.cpp
+index cab0d76..56feb31 100644
+--- a/src/timeman.cpp
++++ b/src/timeman.cpp
+@@ -60,6 +60,8 @@ void TimeManagement::init(Search::LimitsType& limits, Color us, int ply) {
+   }
+ 
+   startTime = limits.startTime;
++  if (limits.time[us] == 0)
++      return; // no clock ("go movetime", "go depth"): the formulas below would divide by zero
+ 
+   // Maximum move horizon of 50 moves
+   int mtg = limits.movestogo ? std::min(limits.movestogo, 50) : 50;

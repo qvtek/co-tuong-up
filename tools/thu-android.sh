@@ -18,7 +18,7 @@ adb shell getprop | grep -i native.bridge || true
 count() { adb logcat -d -s CoTuongUp:V | tr -d '\r' | grep -c "$1" || true; }
 wait_for() { # <chuỗi> <số lần> <giây>
   for _ in $(seq "$3"); do [ "$(count "$1")" -ge "$2" ] && return 0; sleep 1; done
-  echo "Đợi '$1' lần thứ $2 quá $3 giây"; adb logcat -d -s CoTuongUp:V AndroidRuntime:E chromium:I; return 1
+  echo "Đợi '$1' lần thứ $2 quá $3 giây"; adb logcat -d -s CoTuongUp:V AndroidRuntime:E chromium:I; adb logcat -d -b crash | tail -60; return 1
 }
 adb shell am start -W -n $P/.MainActivity
 sleep 12; adb exec-out screencap -p > $T/1-mo-app.png

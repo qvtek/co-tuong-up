@@ -29,7 +29,7 @@ Mỗi mục trong sổ là `[nước, điểm]`, điểm tính cho bên đang đ
 
 ## Thử app
 
-- `thu-app.js`: bấm thử trang như đang chạy trong app, với Pikafish và engine C++ thật, kể cả lúc Pikafish chết, treo hay không có. Dịch Pikafish cờ úp trên Linux: lấy commit trong `engine/PIKAFISH`, vào `src` chạy `make build ARCH=x86-64-avx2`, ra file `PikaJieQi`.
+- `thu-app.js`: bấm thử trang như đang chạy trong app, với Pikafish và engine C++ thật, kể cả lúc Pikafish chết, treo hay không có. Dịch Pikafish cờ úp trên Linux: lấy commit trong `engine/PIKAFISH`, áp `engine/pikafish-jieqi.patch`, vào `src` chạy `make build ARCH=x86-64-avx2`, ra file `PikaJieQi`.
 
 ```bash
 node tools/thu-app.js <PikaJieQi> engine/build/ctu-engine

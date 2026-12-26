@@ -11,6 +11,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 git init -q "$work"
 git -C "$work" fetch -q --depth 1 "$PIKAFISH_REPO" "$PIKAFISH_COMMIT"
 git -C "$work" checkout -q FETCH_HEAD
+git -C "$work" apply "$here/pikafish-jieqi.patch"
 
 build() { # <ARCH> <tên file ra>
   make -C "$work/src" objclean target_windows=yes >/dev/null

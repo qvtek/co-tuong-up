@@ -1037,7 +1037,7 @@ function pkPosition(d){
   for(let i=0;i<90;i++){const v=B[i], c=v>>4, k=v&15; if(i&&i%9===0)f+='/'; if(!v){f+='1';continue;}
     if(k>8){const s=SLOT[c?'b':'r'][i]; if(!s||TI[s]!==k-8)return null; hid[c]++; f+=c?'x':'X';} else {if(k===1)king[c]++; f+=c?CH[k]:CH[k].toUpperCase();}}
   if(king[0]!==1||king[1]!==1)return null; let rest='';
-  for(const c of[0,1]){let n=0; for(const k of[5,6,2,3,4,7]){const x=Math.min(5,d.pool[c][k]||0); n+=x; if(x)rest+=(c?CH[k]:CH[k].toUpperCase())+x;} if(n<hid[c])return null;}
+  for(const c of[0,1]){let n=0; for(const k of[5,6,2,3,4,7]){const x=Math.min(5,d.pool[c][k]||0); n+=x; if(x)rest+=(c?CH[k]:CH[k].toUpperCase())+x;} if(n<hid[c]||n>15)return null;}
   return `position fen ${f.replace(/1+/g,x=>x.length)} ${side?'b':'w'} ${rest||'-'} 0 1${mv.length?' moves '+mv.join(' '):''}`;
 }
 function pkPump(){
@@ -1574,7 +1574,7 @@ Giấy phép GNU GPL v3: https://www.gnu.org/licenses/gpl-3.0.html
 Bạn được dùng, sửa và phát hành lại, miễn là cũng theo GPL v3 và kèm mã nguồn.
 Mã nguồn: https://github.com/qvtek/co-tuong-up
 
-App Android và Windows có kèm Pikafish bản cờ úp (GPL v3), phát triển từ Stockfish, không sửa gì.
+App Android và Windows có kèm Pikafish bản cờ úp (GPL v3), phát triển từ Stockfish, có vá vài lỗi bộ nhớ (engine/pikafish-jieqi.patch).
 Mã nguồn: https://github.com/official-pikafish/Pikafish/tree/23b9466c981f0f3a1133f92de1a6f86406c4eccc
 Bản web không có Pikafish.`});};
 function closeModal(){$('modal').hidden=true; modalOk=null;}
