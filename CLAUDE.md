@@ -46,7 +46,7 @@ Hướng dẫn cho Claude khi làm việc trong repo này. Đọc hết trước
 ## Tính năng hiện có
 
 - Máy cầm Đỏ, cầm Đen, máy tự đánh cả hai bên, hoặc tắt máy để hai người chơi chung một máy.
-- 4 mức độ khó. Thời gian máy nghĩ chọn được: theo độ khó, 1, 2, 5, 10 hoặc 20 giây.
+- 4 mức độ khó. Thời gian máy nghĩ chọn được: theo độ khó (Khó 5 giây, Cao thủ 15 giây, anh Quyên chốt ngày 27/12/2026), 1, 2, 5, 10 hoặc 20 giây.
 - Phân tích 3 nước hay nhất, có điểm, các nước dự tính và mũi tên trên bàn. Có nút cho máy đi giùm một nước.
 - Sắp quân, chép/dán FEN, chép biên bản.
 - Tua ván: lùi, tới, đi tiếp từ một nước bất kỳ.

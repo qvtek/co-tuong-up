@@ -1003,7 +1003,7 @@ function play(m,ty){
   maybeAI();
 }
 const TI={k:1,a:2,e:3,h:4,r:5,c:6,p:7}, BVAL=[0,0,22,24,40,90,45,10];
-const LEVELS={1:{time:600,maxDepth:2,noise:40},2:{time:1200,maxDepth:4,noise:10},3:{time:3000,maxDepth:60,noise:0,vary:3,varyPly:8,book:4},4:{time:8000,maxDepth:60,noise:0,vary:2,varyPly:6,book:3}};
+const LEVELS={1:{time:600,maxDepth:2,noise:40},2:{time:1200,maxDepth:4,noise:10},3:{time:5000,maxDepth:60,noise:0,vary:3,varyPly:8,book:4},4:{time:15000,maxDepth:60,noise:0,vary:2,varyPly:6,book:3}};
 let worker=null, reqId=0;
 // Inside the Android or desktop app the engine is native C++ using every CPU core. It takes the same
 // messages as the worker, so a small stand-in object with postMessage/terminate/onmessage is enough.
