@@ -74,7 +74,7 @@ body{color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.5}
 .pickBtn{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px}
 .pickBtn .chip{width:34px;height:34px;font-size:18px}
 .pickBtn small{color:var(--muted);font-weight:500}
-svg#board{width:100%;height:auto;display:block;touch-action:manipulation;-webkit-touch-callout:none;outline:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+svg#board{overflow:visible;width:100%;height:auto;display:block;touch-action:manipulation;-webkit-touch-callout:none;outline:none;cursor:pointer;user-select:none;-webkit-user-select:none}
 .panel{display:flex;flex-direction:column;gap:16px;min-width:0}
 .status{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
 .status .main{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
@@ -123,8 +123,8 @@ table.log{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeri
 .face{fill:var(--face);stroke-width:2.2}
 .face.r{stroke:var(--red)} .face.b{stroke:var(--blk)}
 .ring{fill:none;stroke-width:1.2} .ring.r{stroke:var(--red)} .ring.b{stroke:var(--blk)}
-.han{font-family:var(--f-han);font-weight:900;font-size:30px;text-anchor:middle;dominant-baseline:central}
-.vn{font-family:var(--f-ui);font-weight:800;font-size:13.5px;text-anchor:middle;dominant-baseline:central}
+.han{font-family:var(--f-han);font-weight:900;font-size:35px;text-anchor:middle;dominant-baseline:central}
+.vn{font-family:var(--f-ui);font-weight:800;font-size:15px;text-anchor:middle;dominant-baseline:central}
 .han.r,.vn.r{fill:var(--red)} .han.b,.vn.b{fill:var(--blk)}
 .spin{transform-box:fill-box;transform-origin:center}
 .flipin{animation:flip .42s ease}
@@ -262,7 +262,7 @@ body.desk{overflow:hidden}
 .desk .lapBtn{margin:4px 14%;border-radius:10px!important;border:2px solid transparent!important}
 .desk .lapBtn[aria-pressed="true"]{border-color:color-mix(in srgb,var(--ink) 45%,transparent)!important}
 .desk #tbAn[aria-pressed="true"]{color:var(--ok)}
-.desk .layout{flex:1;min-height:0;gap:0;grid-template-columns:min(calc((100dvh - 56px) * 560 / 620),calc(100vw - 380px)) minmax(0,1fr);align-items:stretch}
+.desk .layout{flex:1;min-height:0;gap:0;grid-template-columns:min(calc((100dvh - 78px) * 542 / 602),calc(100vw - 380px)) minmax(0,1fr);align-items:stretch}
 .desk .boardWrap{display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden}
 .desk .boardBox{width:100%}
 .desk .panel{min-height:0;gap:0;border-left:1px solid var(--line)}
@@ -311,7 +311,7 @@ body.desk{overflow:hidden}
         <input type="file" id="scanCam" accept="image/*" capture="environment" hidden><input type="file" id="scanFile" accept="image/*" hidden>
       </nav>
       <div class="players" id="players" aria-live="polite"></div>
-      <div class="boardBox"><div class="toast" id="toast" hidden></div><div class="picker" id="over" hidden><div class="pickCard" role="dialog" aria-labelledby="overTitle"><h3 id="overTitle"></h3><p id="overSub"></p><div class="overBtns"><button class="primary" id="overNew">Ván mới</button><button id="overView">Xem bàn cờ</button></div></div></div><div class="picker" id="poolEd" hidden><div class="pickCard" role="dialog" aria-labelledby="pedTitle"><h3 id="pedTitle">Đổi số quân úp</h3><p id="pedSub"></p><div class="pedGrid" id="pedGrid"></div><div class="overBtns"><button type="button" id="pedReset">Như cũ</button><button type="button" id="pedCancel">Huỷ</button><button type="button" class="primary" id="pedOk">Xong</button></div></div></div><div class="picker" id="picker" hidden><div class="pickCard" role="dialog" aria-labelledby="pickTitle"><h3 id="pickTitle">Chọn quân để lật</h3><p id="pickSub"></p><div class="pickRow" id="pickRow"></div><button id="pickCancel">Huỷ nước này</button></div></div><svg id="board" viewBox="0 0 560 620" role="img" aria-label="Bàn cờ tướng úp">
+      <div class="boardBox"><div class="toast" id="toast" hidden></div><div class="picker" id="over" hidden><div class="pickCard" role="dialog" aria-labelledby="overTitle"><h3 id="overTitle"></h3><p id="overSub"></p><div class="overBtns"><button class="primary" id="overNew">Ván mới</button><button id="overView">Xem bàn cờ</button></div></div></div><div class="picker" id="poolEd" hidden><div class="pickCard" role="dialog" aria-labelledby="pedTitle"><h3 id="pedTitle">Đổi số quân úp</h3><p id="pedSub"></p><div class="pedGrid" id="pedGrid"></div><div class="overBtns"><button type="button" id="pedReset">Như cũ</button><button type="button" id="pedCancel">Huỷ</button><button type="button" class="primary" id="pedOk">Xong</button></div></div></div><div class="picker" id="picker" hidden><div class="pickCard" role="dialog" aria-labelledby="pickTitle"><h3 id="pickTitle">Chọn quân để lật</h3><p id="pickSub"></p><div class="pickRow" id="pickRow"></div><button id="pickCancel">Huỷ nước này</button></div></div><svg id="board" viewBox="9 9 542 602" role="img" aria-label="Bàn cờ tướng úp">
       <defs><marker id="arrowHead" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowHead"/></marker></defs>
       <g id="grid"></g><g id="marks"></g><g id="pieces"></g><g id="targets"></g><g id="arrows"></g>
     </svg></div>
@@ -1186,15 +1186,15 @@ function drawGrid(){
 const nodes=new Map();
 function buildInner(spin,p){
   spin.innerHTML='';
-  if(p.hid){el('circle',{r:26,class:'back '+p.c},spin);el('circle',{r:19,class:'backring '+p.c},spin);el('path',{d:'M0 -7L7 0L0 7L-7 0Z',class:'backmark '+p.c},spin);}
-  else{el('circle',{r:26,class:'face '+p.c},spin);el('circle',{r:21.5,class:'ring '+p.c},spin);
+  if(p.hid){el('circle',{r:28,class:'back '+p.c},spin);el('circle',{r:20.5,class:'backring '+p.c},spin);el('path',{d:'M0 -7L7 0L0 7L-7 0Z',class:'backmark '+p.c},spin);}
+  else{el('circle',{r:28,class:'face '+p.c},spin);el('circle',{r:24.2,class:'ring '+p.c},spin);
     const t=el('text',{class:(label==='han'?'han ':'vn ')+p.c,x:0,y:label==='han'?1:0},spin); t.textContent=label==='han'?HAN[p.c][p.t]:NAME[p.t];}
 }
 function syncPieces(noAnim){
   const seen=new Set();
   V.B.forEach((p,i)=>{if(!p)return; seen.add(p.id);
     const r=(i/9)|0,c=i%9,key=p.hid?'h'+p.c:'v'+p.c+p.t+label; let g=nodes.get(p.id);
-    if(!g){g=el('g',{class:'pc'},gPcs); el('circle',{r:26,cy:3,class:'shadow'},g); g._spin=el('g',{class:'spin'},g); g._key=null; nodes.set(p.id,g);
+    if(!g){g=el('g',{class:'pc'},gPcs); el('circle',{r:28,cy:2.5,class:'shadow'},g); g._spin=el('g',{class:'spin'},g); g._key=null; nodes.set(p.id,g);
       g.style.transition='none'; g.style.transform=`translate(${vx(c)}px,${vy(r)}px)`; g.getBoundingClientRect(); g.style.transition='';}
     else{ if(noAnim){g.style.transition='none';} g.style.transform=`translate(${vx(c)}px,${vy(r)}px)`; if(noAnim){g.getBoundingClientRect(); g.style.transition='';} }
     if(g._key!==key){const wasH=g._key&&g._key[0]==='h'; buildInner(g._spin,p);
@@ -1208,9 +1208,9 @@ function renderMarks(){
   gMarks.innerHTML=''; gT.innerHTML='';
   if(V.last)for(const i of V.last){const[x,y]=sq(i),o=29,l=9;
     for(const sx of[-1,1])for(const sy of[-1,1])el('path',{d:`M${x+sx*o} ${y+sy*(o-l)} V${y+sy*o} H${x+sx*(o-l)}`,class:'lastm'},gMarks);}
-  if(!SU.on)for(const col of['r','b'])if(!V.over&&V.turn===col&&kingAt(V.B,col)>=0&&inCheck(V.B,col)){const[x,y]=sq(kingAt(V.B,col)); el('circle',{cx:x,cy:y,r:31,class:'chk'},gMarks);}
-  if(sel>=0&&view==null&&!SU.on){const[x,y]=sq(sel); el('circle',{cx:x,cy:y,r:30,class:'selr'},gMarks);
-    for(const m of selMoves){const t=m&127,[x2,y2]=sq(t); if(G.B[t])el('circle',{cx:x2,cy:y2,r:30,class:'tcap'},gT); else el('circle',{cx:x2,cy:y2,r:7,class:'tdot'},gT);}}
+  if(!SU.on)for(const col of['r','b'])if(!V.over&&V.turn===col&&kingAt(V.B,col)>=0&&inCheck(V.B,col)){const[x,y]=sq(kingAt(V.B,col)); el('circle',{cx:x,cy:y,r:31.5,class:'chk'},gMarks);}
+  if(sel>=0&&view==null&&!SU.on){const[x,y]=sq(sel); el('circle',{cx:x,cy:y,r:31,class:'selr'},gMarks);
+    for(const m of selMoves){const t=m&127,[x2,y2]=sq(t); if(G.B[t])el('circle',{cx:x2,cy:y2,r:30.5,class:'tcap'},gT); else el('circle',{cx:x2,cy:y2,r:7,class:'tdot'},gT);}}
 }
 function arrow(m,cls){
   const[x1,y1]=sq(m>>7),[x2,y2]=sq(m&127), d=Math.hypot(x2-x1,y2-y1)||1, ux=(x2-x1)/d, uy=(y2-y1)/d;
@@ -1644,12 +1644,18 @@ function autoGrid(){
     for(let y=Math.max(d,bx[2]);y<Math.min(H-d,bx[3]);y++)for(let x=Math.max(d,bx[0]);x<Math.min(W-d,bx[1]);x++){
       const i=y*W+x, a=horiz?L[i-d*W]:L[i-d], b=horiz?L[i+d*W]:L[i+d], r=Math.min(a,b)-L[i]-10; if(r>0)p[horiz?y:x]+=Math.min(r,60);}
     const q=new Float32Array(n); for(let i=0;i<n;i++)q[i]=Math.sqrt(Math.max(p[i],p[i-1]||0,p[i+1]||0)); return q;}; // sqrt: a thick frame must not outvote the grid
-  const fit=(q,n,s)=>{let best=-1,bo=0; for(let o=0;o+s*(n-1)<q.length-1;o++){let t=0; for(let k=0;k<n;k++)t+=q[Math.round(o+k*s)]; if(t>best){best=t;bo=o;}} return [best,bo];};
+  // lines score, dark spots halfway between two lines count against: keeps small grids off pieces and lettering
+  const fit=(q,n,s)=>{let best=-1,bo=0; for(let o=0;o+s*(n-1)<q.length-1;o++){let t=0; for(let k=0;k<n;k++)t+=q[Math.round(o+k*s)]; for(let k=0;k<n-1;k++)t-=.5*q[Math.round(o+(k+.5)*s)]; if(t>best){best=t;bo=o;}} return [best,bo];};
+  // how much of the grid is really there: is there a line halfway between neighbouring points? Half of a grid twice as fine is missing.
+  const lined=(x,y,h,w)=>{for(let k=-w;k<=w;k++){const X=Math.round(h?x:x+k), Y=Math.round(h?y+k:y); if(X<d||Y<d||X>=W-d||Y>=H-d)continue; const i=Y*W+X, a=h?L[i-d*W]:L[i-d], b=h?L[i+d*W]:L[i+d]; if(Math.min(a,b)-L[i]>10)return 1;} return 0;};
+  const real=g=>{const w=Math.max(1,Math.round(g.s*.05)); let n=0; for(let r=0;r<10;r++)for(let c=0;c<9;c++){
+    if(c<8)n+=Math.max(...[.42,.5,.58].map(q=>lined(g.ox+(c+q)*g.t,g.oy+r*g.s,true,w))); if(r<9&&(r!==4||c===0||c===8))n+=Math.max(...[.42,.5,.58].map(q=>lined(g.ox+c*g.t,g.oy+(r+q)*g.s,false,w)));} return n/154;};
   let bx=[0,W,0,H], res=null, lim=Math.min(W/8.2,H/9.2), lo=lim*.3, hi=lim;
   for(let it=0;it<2;it++){
-    const ry=prof(true,bx), cx=prof(false,bx); let best=-1;
+    const ry=prof(true,bx), cx=prof(false,bx), cand=[]; let best=-1;
     for(let s=lo;s<=hi;s+=.5){const [a,oy]=fit(ry,10,s);
-      for(const f of[.95,1,1.05]){const t=s*f; if(t*8>=W-2)continue; const [b,ox]=fit(cx,9,t), sc=(a+b)/Math.sqrt(t); if(sc>best){best=sc; res={ox,oy,s,t};}}}
+      for(const f of[.95,1,1.05]){const t=s*f; if(t*8>=W-2)continue; const [b,ox]=fit(cx,9,t), sc=(a+b)/Math.sqrt(t); if(sc>0)cand.push({ox,oy,s,t,sc});}}
+    cand.sort((a,b)=>b.sc-a.sc); for(const g of cand.slice(0,it?40:400)){if(g.sc<=best)break; const v=g.sc*real(g)**1.5; if(v>best){best=v; res=g;}}
     if(!res)break; bx=[res.ox-res.t,res.ox+9*res.t,res.oy-res.s,res.oy+10*res.s].map(Math.round); lo=res.s*.9; hi=res.s*1.1;
   }
   if(!res){const s=lim*.9,ox=(W-8*s)/2,oy=(H-9*s)/2; res={ox,oy,s,t:s};}
