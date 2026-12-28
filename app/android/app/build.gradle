@@ -14,14 +14,14 @@ def pikaDir = rootProject.file('../../engine/build/pika-android')
 def ks = rootProject.file('release.keystore')
 
 android {
-    namespace 'vn.qvtek.cotuongup'
+    namespace 'top.qvtek.jieqi'
     compileSdk 34
     // use the newest NDK installed on the build machine (GitHub Actions), whatever its version
     def ndkHome = System.getenv('ANDROID_NDK_LATEST_HOME')
     if (ndkHome) { ndkPath ndkHome; ndkVersion new File(ndkHome).name }
 
     defaultConfig {
-        applicationId 'vn.qvtek.cotuongup'
+        applicationId 'top.qvtek.jieqi'
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('VERSION_CODE') ?: '1') as int)

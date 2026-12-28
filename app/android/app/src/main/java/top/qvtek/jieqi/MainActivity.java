@@ -1,4 +1,4 @@
-package vn.qvtek.cotuongup;
+package top.qvtek.jieqi;
 
 import android.Manifest;
 import android.annotation.SuppressLint;

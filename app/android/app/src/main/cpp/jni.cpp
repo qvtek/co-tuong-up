@@ -20,17 +20,17 @@ static void callback(int ch, const char* line, void*) {
   if (env->ExceptionCheck()) env->ExceptionClear();
 }
 
-extern "C" JNIEXPORT void JNICALL Java_vn_qvtek_cotuongup_MainActivity_nativeInit(JNIEnv* env, jobject self) {
+extern "C" JNIEXPORT void JNICALL Java_top_qvtek_jieqi_MainActivity_nativeInit(JNIEnv* env, jobject self) {
   jobject old = activity;
   activity = env->NewGlobalRef(self);
   if (old) env->DeleteGlobalRef(old);
   onEngine = env->GetMethodID(env->GetObjectClass(self), "onEngine", "(ILjava/lang/String;)V");
   ctu_init(callback, nullptr);
 }
-extern "C" JNIEXPORT void JNICALL Java_vn_qvtek_cotuongup_MainActivity_nativePost(JNIEnv* env, jobject, jint ch, jstring req) {
+extern "C" JNIEXPORT void JNICALL Java_top_qvtek_jieqi_MainActivity_nativePost(JNIEnv* env, jobject, jint ch, jstring req) {
   const char* s = env->GetStringUTFChars(req, nullptr);
   ctu_post(ch, s);
   env->ReleaseStringUTFChars(req, s);
 }
-extern "C" JNIEXPORT void JNICALL Java_vn_qvtek_cotuongup_MainActivity_nativeStop(JNIEnv*, jobject, jint ch) { ctu_stop(ch); }
-extern "C" JNIEXPORT jint JNICALL Java_vn_qvtek_cotuongup_MainActivity_nativeThreads(JNIEnv*, jobject) { return ctu_threads(); }
+extern "C" JNIEXPORT void JNICALL Java_top_qvtek_jieqi_MainActivity_nativeStop(JNIEnv*, jobject, jint ch) { ctu_stop(ch); }
+extern "C" JNIEXPORT jint JNICALL Java_top_qvtek_jieqi_MainActivity_nativeThreads(JNIEnv*, jobject) { return ctu_threads(); }

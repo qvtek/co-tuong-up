@@ -3,7 +3,7 @@
 # Cài APK lên máy ảo, bật chế độ máy bay, đi một nước rồi coi engine có trả nước không.
 # Ảnh chụp và log nằm trong thu/<loại>/.
 set -euo pipefail
-P=vn.qvtek.cotuongup; T=thu/$2
+P=top.qvtek.jieqi; T=thu/$2
 mkdir -p "$T"
 # trên máy ảo x86, tiến trình arm64 mang tên của lớp dịch
 engine_ps() { adb shell ps -A -o PID,PPID,NAME,ARGS | tr -d '\r' | grep -E 'pikajieqi|program_runner'; }
