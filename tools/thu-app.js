@@ -58,6 +58,15 @@ async function open(br,mode,cfg={}){ // mode: ok | thieu (không có file Pikafi
     const s=await open(br,'ok'); const v=await s.ev(`(()=>{const q=engineReq(G,'r'),o=pkPosition(q); const a=structuredClone(q); a.board[40]=15; a.hist=[]; const b=structuredClone(q); b.pool[1]=b.pool[1].map(()=>0); const e=structuredClone(q); e.pool[0]=[0,0,3,3,3,3,3,3]; const c=structuredClone(q); c.board[4]=0; c.hist=[]; return [o,pkPosition(a),pkPosition(b),pkPosition(c),pkPosition(e)];})()`);
     ok('thế khởi đầu đúng FEN',v[0]==='position fen xxxxkxxxx/9/1x5x1/x1x1x1x1x/9/9/X1X1X1X1X/1X5X1/9/XXXXKXXXX w R2C2A2B2N2P5r2c2a2b2n2p5 0 1',v[0]); ok('quân úp sai chỗ, thiếu quân úp, dư quân úp, thiếu Tướng: để engine cũ lo',!v[1]&&!v[2]&&!v[3]&&!v[4]);
     ok('điểm quy đổi',await s.ev("pkVal('cp',100)===6&&pkVal('mate',1)===MATE-1&&pkVal('mate',-2)===-(MATE-4)&&pkVal('mate',3)===MATE-5")); await s.close();
+  },async()=>{ // quét: chụp chính bàn cờ, thẳng rồi nằm ngang và xéo
+    const s=await open(br,'ok',{ai:'none'}), p=s.p, dir=require('os').tmpdir(), F='x2xkxxrx/4a4/1x5n1/x3x1b1x/4R4/2N6/X1X3C1X/1X5X1/4B4/XX1AK1X1X w';
+    const fen=async f=>{await s.ev("$('mPasteFen').onclick()"); await p.fill('#modalText',f); await p.click('#modalOk'); await sleep(3000);}, see=()=>s.ev("V.B.map(q=>!q?'.':q.hid?(q.c==='r'?'X':'x'):q.c==='r'?q.t.toUpperCase():q.t).join('')");
+    await p.addStyleTag({content:'#board.xeo{transform:perspective(900px) rotateX(18deg) rotate(90deg) scale(.6)}'});
+    for(const xeo of[false,true]){await fen(F); const want=await see(), img=path.join(dir,`up-${process.pid}-${xeo}.png`); await s.ev(`svg.classList.toggle('xeo',${xeo})`);
+      const b=await p.locator('#board').boundingBox(), m=xeo?10:0; await p.screenshot({path:img,clip:{x:Math.max(0,b.x-m),y:Math.max(0,b.y-m),width:b.width+m*2,height:b.height+m*2}}); await s.ev("svg.classList.remove('xeo')");
+      await fen('xxxxkxxxx/9/1x5x1/x1x1x1x1x/9/9/X1X1X1X1X/1X5X1/9/XXXXKXXXX w'); await p.setInputFiles('#scanFile',img); await p.waitForSelector('#scan:not([hidden])'); await p.click('#scanOk'); await p.waitForSelector('#scan',{state:'hidden'});
+      await sleep(300); await p.click('#suDone'); await sleep(300); const got=await see(); fs.unlinkSync(img); ok(xeo?'quét bàn nằm ngang, chụp xéo':'quét bàn cờ từ ảnh',got===want,got.match(/.{9}/g).join('/'));}
+    await s.close();
   }];
   await Promise.all(jobs.map(j=>j())); await br.close(); console.log(bad?bad+' chỗ rớt':'Đậu hết'); process.exit(bad?1:0);
 })().catch(e=>{console.error('RỚT',e); process.exit(1);});

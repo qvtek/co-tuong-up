@@ -402,12 +402,13 @@ body.desk{overflow:hidden}
   <div class="drawerBg" id="scanBg"></div>
   <div class="modal scanCard" role="dialog" aria-labelledby="scanTitle">
     <h3 id="scanTitle">Quét bàn cờ</h3>
-    <p>Kéo 4 chấm vàng vào 4 góc bàn cờ (chỗ 4 con Xe đứng lúc đầu ván) cho lưới xanh khớp với các đường kẻ. Kéo ở giữa lưới để dời cả lưới.</p>
+    <p>Kéo 4 chấm vàng vào 4 góc bàn cờ (chỗ 4 con Xe đứng lúc đầu ván) cho lưới xanh khớp với các đường kẻ. Kéo gần đúng là lưới tự hút vào. Bàn nằm ngang mà khoảng sông trên lưới nằm sai thì bấm Xoay lưới.</p>
     <div class="scanBox"><canvas id="scanCv"></canvas></div>
     <div class="setupRow">
       <label class="inline">Bên ở dưới <select id="scanBottom"><option value="auto">Tự nhận</option><option value="r">Đỏ</option><option value="b">Đen</option></select></label>
       <label class="inline">Bên đi trước <select id="scanTurn"><option value="r">Đỏ</option><option value="b">Đen</option></select></label>
       <button type="button" id="scanAuto">Dò lưới lại</button>
+      <button type="button" id="scanTurn90">Xoay lưới</button>
     </div>
     <div class="setupRow"><button type="button" id="scanCancel">Huỷ</button><button type="button" class="primary" id="scanOk">Nhận diện</button></div>
   </div>
@@ -1622,16 +1623,19 @@ function quadMap(p){ // unit square -> quad p[0..3] = top-left, top-right, botto
   const a=x1-x0+g*x1,b=x3-x0+h*x3,d=y1-y0+g*y1,e=y3-y0+h*y3;
   return (u,v)=>{const w=g*u+h*v+1; return [(a*u+b*v+x0)/w,(d*u+e*v+y0)/w];};
 }
+function scanBusy(txt,fn){ // seconds of work on a phone: say so first, then do it
+  const b=$('scanOk'), t='Nhận diện', all=['scanOk','scanAuto','scanTurn90']; all.forEach(i=>$(i).disabled=true); b.textContent=txt; const src=SC.src;
+  setTimeout(()=>{try{if(SC.src===src&&!$('scan').hidden)fn();}finally{all.forEach(i=>$(i).disabled=false); b.textContent=t;}},60);}
 function openScan(file,framed){
   closeSnap(); if(!file||!/^image\//.test(file.type||'image/'))return;
   const url=URL.createObjectURL(file), img=new Image();
   img.onload=()=>{URL.revokeObjectURL(url);
     const m=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight)), W=Math.max(1,Math.round(img.naturalWidth*m)), H=Math.max(1,Math.round(img.naturalHeight*m));
     const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(img,0,0,W,H);
-    Object.assign(SC,{src:c,W,H,D:x.getImageData(0,0,W,H).data}); SC.P=autoGrid();
-    // a camera shot lined up in the guide frame: if no full grid was found, start from where the frame puts it
-    if(framed&&SC.P[1][0]-SC.P[0][0]<W*.55)SC.P=[[.11*W,.1*H],[.89*W,.1*H],[.89*W,.9*H],[.11*W,.9*H]];
-    $('scan').hidden=false; scanSize(); scanDraw();};
+    Object.assign(SC,{src:c,W,H,D:x.getImageData(0,0,W,H).data}); SC.P=[[.11*W,.1*H],[.89*W,.1*H],[.89*W,.9*H],[.11*W,.9*H]];
+    $('scan').hidden=false; scanSize(); scanDraw(); scanBusy('Đang dò lưới…',()=>{const F=SC.P; SC.P=findGrid();
+      // a camera shot lined up in the guide frame: if no full grid was found, start from where the frame puts it
+      if(framed&&Math.max(...SC.P.map(p=>p[0]))-Math.min(...SC.P.map(p=>p[0]))<W*.55)SC.P=F; scanDraw();});};
   img.onerror=()=>{URL.revokeObjectURL(url); flash('Không mở được ảnh này'); renderStatus();};
   img.src=url;
 }
@@ -1661,6 +1665,209 @@ function autoGrid(){
   if(!res){const s=lim*.9,ox=(W-8*s)/2,oy=(H-9*s)/2; res={ox,oy,s,t:s};}
   const {ox,oy,s,t}=res; return [[ox,oy],[ox+8*t,oy],[ox+8*t,oy+9*s],[ox,oy+9*s]];
 }
+// Pull a rough quad onto the lines of the board. Works for tilted photos and for a board lying on its side (the corner
+// order then starts at another corner: P[0] to P[1] is always the 9-line side).
+function snapGrid(starts,wide,fine){
+  const {W,H,D}=SC, span=k=>{const a=starts[0].map(p=>p[k]); return Math.max(...a)-Math.min(...a);}, f=Math.min(1,600/(fine?Math.max(span(0),span(1),Math.max(W,H)*.5):Math.max(W,H))), w=Math.round(W*f), h=Math.round(H*f), L=new Float32Array(w*h);
+  {const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(SC.src,0,0,w,h);
+    const q=x.getImageData(0,0,w,h).data; for(let i=0;i<w*h;i++)L[i]=.3*q[i*4]+.59*q[i*4+1]+.11*q[i*4+2];}
+  // how much darker than both sides a pixel is, for lines running across and lines running down
+  const raw=[0,1].map(v=>{const o=new Float32Array(w*h); for(let y=4;y<h-4;y++)for(let x=4;x<w-4;x++){const i=y*w+x, s=v?1:w; let b=0;
+    const t=v?w:1, m=(L[i-t]+L[i]+L[i+t])/3; for(const d of[2,3,4]){const a=(L[i-d*s-t]+L[i-d*s]+L[i-d*s+t])/3, c=(L[i+d*s-t]+L[i+d*s]+L[i+d*s+t])/3, r=Math.min(a,c)-m; if(r>b&&Math.abs(a-c)<60)b=r;} o[i]=Math.min(1,Math.max(0,b-3)/14);} return o;});
+  const widen=(m,v,r)=>{const o=new Float32Array(w*h), s=v?1:w; for(let y=r;y<h-r;y++)for(let x=r;x<w-r;x++){const i=y*w+x; let b=0; for(let k=-r;k<=r;k++){const z=m[i+k*s]*(1-Math.abs(k)/(r+1)); if(z>b)b=z;} o[i]=b;} return o;};
+  const lev=r=>[widen(raw[0],0,r),widen(raw[1],1,r)];
+  // lines where they belong count for, lines halfway between and across the river count against
+  const S=[]; for(let r=0;r<10;r++)for(let c=0;c<8;c++)for(const q of[.3,.5,.7])S.push([c+q,r,1,0,1]);
+  for(let c=0;c<9;c++)for(let r=0;r<9;r++){if(r===4&&c>0&&c<8)S.push([c,4.35,0,1,-1.2],[c,4.65,0,1,-1.2]); else for(const q of[.3,.5,.7])S.push([c,r+q,0,1,1]);}
+  for(let r=0;r<9;r++)for(let c=0;c<8;c++)S.push([c+.25,r+.5,1,0,-.6],[c+.75,r+.5,1,0,-.6],[c+.5,r+.25,0,1,-.6],[c+.5,r+.75,0,1,-.6]);
+  const norm=S.reduce((t,s)=>t+Math.max(0,s[4]),0);
+  const score=(P,m)=>{const M=quadMap(P); let t=0; for(const [c,r,hx,vy,k] of S){const a=M(c/8,r/9), b=M((c+hx*.1)/8,(r+vy*.1)/9), x=Math.round(a[0]), y=Math.round(a[1]);
+    if(x<0||y<0||x>=w||y>=h){t-=.3;continue;} t+=k*m[Math.abs(b[0]-a[0])<Math.abs(b[1]-a[1])?1:0][y*w+x];} return t/norm;};
+  const convex=P=>{for(let i=0;i<4;i++){const a=P[i],b=P[(i+1)%4],c=P[(i+2)%4]; if((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0])<w*h*.02)return false;} return true;};
+  const cellOf=P=>Math.min(Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1])/8,Math.hypot(P[2][0]-P[3][0],P[2][1]-P[3][1])/8,Math.hypot(P[3][0]-P[0][0],P[3][1]-P[0][1])/9,Math.hypot(P[2][0]-P[1][0],P[2][1]-P[1][1])/9);
+  let c0=cellOf(starts[0].map(p=>[p[0]*f,p[1]*f])); const mk=k=>lev(Math.max(1,Math.round(c0*k))), A=mk(.22), B=mk(.1), C=mk(.04);
+  const now=score(starts[0].map(p=>[p[0]*f,p[1]*f]),C); let pool=[]; for(const P0 of starts)for(const turn of[0,1]){const Q=P0.map(p=>[p[0]*f,p[1]*f]), P=turn?[Q[1],Q[2],Q[3],Q[0]]:Q, M=quadMap(P);
+    const I=wide?[-.05,.04,.13,.22]:[-.06,0,.05,.1]; for(const l of I)for(const r of I)for(const t of I)for(const b of I){const q=[M(l,t),M(1-r,t),M(1-r,1-b),M(l,1-b)]; if(convex(q))pool.push({P:q,s:score(q,A),turn});}}
+  // the best few of each way round go on
+  pool=[0,1].flatMap(t=>pool.filter(z=>z.turn===t).sort((a,b)=>b.s-a.s).slice(0,fine?4:14));
+  const climb=(z,m,st,end,fine)=>{let P=z.P, s=score(P,m), c=cellOf(P); for(let d=st*c;d>end*c;d*=.6){let go=true,n=0; while(go&&n++<12){go=false;
+    for(let i=0;i<12;i++)for(const [dx,dy] of[[d,0],[-d,0],[0,d],[0,-d],...(fine?[[d,d],[-d,-d],[d,-d],[-d,d]]:[])]){ // one corner, then one whole side
+      const q=P.map((p,j)=>j===i%4||i>3&&j===(i+1)%4&&i<8||i>7?[p[0]+dx,p[1]+dy]:p); if(i>8||!convex(q))continue; const v=score(q,m); if(v>s+1e-5){s=v;P=q;go=true;}}}} return {P,s,turn:z.turn};};
+  pool=pool.map(z=>climb(z,A,.3,.08)); pool.forEach(z=>z.s=score(z.P,B)); pool.sort((a,b)=>b.s-a.s);
+  pool=pool.slice(0,fine?3:6).map(z=>climb(z,B,.15,.03)); pool.forEach(z=>z.s=score(z.P,C)); pool.sort((a,b)=>b.s-a.s);
+  const z=pool.slice(0,fine?3:1).map(q=>climb(q,C,fine?.12:.06,fine?.01:.02,fine)).sort((a,b)=>b.s-a.s)[0]; return {P:z.P.map(p=>[p[0]/f,p[1]/f]),s:z.s,now};
+}
+// Grids suggested by the straight lines in the picture, for boards that are turned, far away or seen at an angle: two pairs of
+// crossing lines give a view in which all the board lines must be evenly spaced; the best such views are returned.
+function lineGrids(){
+  const {W,H}=SC, f=Math.min(1,600/Math.max(W,H)), w=Math.round(W*f), h=Math.round(H*f), L=new Float32Array(w*h);
+  {const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(SC.src,0,0,w,h);
+    const q=x.getImageData(0,0,w,h).data; for(let i=0;i<w*h;i++)L[i]=.3*q[i*4]+.59*q[i*4+1]+.11*q[i*4+2];}
+  // dark line response in 8 directions, each pixel votes for lines close to its own direction
+  const NA=180, R=Math.ceil(Math.hypot(w,h)/2), NR=2*R+1, V=new Float32Array(NA*NR), CS=[...Array(NA)].map((_,a)=>[Math.cos(a*Math.PI/NA),Math.sin(a*Math.PI/NA)]);
+  const DS=[...Array(8)].map((_,k)=>{const c=Math.cos(k*Math.PI/8), s=Math.sin(k*Math.PI/8), o=(d,t)=>Math.round(d*s+t*c)*w+Math.round(d*c-t*s); return [2.6,3.6].map(d=>[o(d,-2),o(d,0),o(d,2),o(-d,-2),o(-d,0),o(-d,2),o(0,-2),0,o(0,2)]);});
+  for(let y=5;y<h-5;y++)for(let x=5;x<w-5;x++){const i=y*w+x; let b=0,bk=0;
+    for(let k=0;k<8;k++)for(const o of DS[k]){const m=(L[i+o[6]]+L[i]+L[i+o[8]])/3, p=(L[i+o[0]]+L[i+o[1]]+L[i+o[2]])/3, q=(L[i+o[3]]+L[i+o[4]]+L[i+o[5]])/3, r=Math.min(p,q)-m; if(r>b&&Math.abs(p-q)<45){b=r;bk=k;}}
+    if(b<4)continue; const v=Math.min(1,(b-2)/14), X=x-w/2, Y=y-h/2, a0=Math.round(bk*NA/8);
+    for(let j=-14;j<=14;j++){const a=(a0+j+NA)%NA, r=X*CS[a][0]+Y*CS[a][1]+R, ri=r|0, z=r-ri; V[a*NR+ri]+=v*(1-z); V[a*NR+ri+1]+=v*z;}}
+  // the strongest lines, not two of nearly the same place
+  const pk=[]; for(let a=0;a<NA;a++)for(let r=2;r<NR-2;r++){const v=V[a*NR+r]; if(v<18)continue; let ok=true; for(let da=-2;da<=2&&ok;da++)for(let dr=-2;dr<=2;dr++){let A=a+da, q=r+dr; if(A<0){A+=NA;q=NR-1-q;} else if(A>=NA){A-=NA;q=NR-1-q;} if(V[A*NR+q]>v){ok=false;break;}} if(ok)pk.push([a,r-R,v]);}
+  pk.sort((p,q)=>q[2]-p[2]); const T=[];
+  const cross=(p,q)=>{const [a,b]=CS[p[0]],[c,d]=CS[q[0]], D=a*d-b*c; return [(p[1]*d-b*q[1])/D+w/2,(a*q[1]-c*p[1])/D+h/2];};
+  for(const p of pk){if(T.length>=70)break; if(!T.some(t=>{let da=Math.abs(p[0]-t[0]), r=p[1]; if(da>90){da=180-da;r=-r;} return da<7&&Math.abs(r-t[1])<5;}))T.push(p);}
+  const out=[], score=gridScore(L,w,h);
+  // around every main direction with a direction across it
+  const turn=(p,a)=>{const d=((p[0]-a)%180+270)%180-90; return d;}, seen=[];
+  for(const lead of T.slice(0,8)){if(seen.some(a=>Math.abs(turn(lead,a))<14))continue; seen.push(lead[0]);
+    const A=T.filter(t=>Math.abs(turn(t,lead[0]))<=22).slice(0,16), B0=T.filter(t=>Math.abs(turn(t,lead[0]))>=50); if(A.length<3||B0.length<3)continue;
+    const B=B0.filter(t=>Math.abs(turn(t,B0[0][0]))<=22).slice(0,16); if(B.length<3)continue;
+    // where each line of one family meets two lines of the other
+    const pairs=F=>{const o=[]; for(let i=0;i<F.length;i++)for(let j=i+1;j<F.length;j++)o.push([F[i],F[j]]); return o;};
+    const fit=(F,i0,i1,pos)=>{ // evenly spaced: how many lines of F land on the marks, for 1..9 gaps between the chosen two
+      let best=null; for(let n=1;n<=9;n++){const hit={}; for(let k=0;k<F.length;k++){const z=pos[k]*n, q=Math.round(z); if(Math.abs(z-q)<.09&&Math.abs(q)<10)hit[q]=Math.max(hit[q]||0,Math.sqrt(F[k][2]));}
+        const ks=Object.keys(hit).map(Number); for(const s of ks){let t=0; for(const k of ks)if(k>=s&&k<s+10)t+=hit[k]; if(!best||t>best.t*1.04)best={t,n};}} return best;};
+    const cand=[];
+    for(const [a1,a2] of pairs(A))for(const [b1,b2] of pairs(B)){const p=[cross(a1,b1),cross(a1,b2),cross(a2,b2),cross(a2,b1)];
+      if(p.some(e=>!(e[0]>-w*.3&&e[0]<w*1.3&&e[1]>-h*.3&&e[1]<h*1.3)))continue; let sg=0; for(let i=0;i<4;i++){const e=p[i],g=p[(i+1)%4],k=p[(i+2)%4], z=(g[0]-e[0])*(k[1]-g[1])-(g[1]-e[1])*(k[0]-g[0]); sg+=Math.abs(z)<60?9:Math.sign(z);} if(Math.abs(sg)!==4)continue;
+      // back to the unit square: x along the A lines, y along the B lines
+      const M=quadInv(p), mid=(F,k,ax)=>F.map(t=>{const u=M(...cross(t,k[0])), v=M(...cross(t,k[1])); return Math.abs(u[ax]-v[ax])>.06*Math.max(.3,Math.abs(u[ax]-0))?99:(u[ax]+v[ax])/2;});
+      const fa=fit(A,a1,a2,mid(A,[b1,b2],1)), fb=fit(B,b1,b2,mid(B,[a1,a2],0)); if(fa&&fb)cand.push({p,n:fa.n,m:fb.n,t:fa.t+fb.t});}
+    cand.sort((p,q)=>q.t-p.t);
+    for(const c of cand.slice(0,40)){const M=quadMap(c.p); // slide the board over the marks, both ways round
+      for(const [nx,ny] of[[8,9],[9,8]])for(let i=-nx;i<=c.m;i++)for(let j=-ny;j<=c.n;j++){const x0=i/c.m,x1=(i+nx)/c.m,y0=j/c.n,y1=(j+ny)/c.n; if(x0>.01&&x1>1.01&&i>0||x1<.99&&i<0)continue; if(y0>.01||y1<.99||x0>.01||x1<.99)continue;
+        let q=[M(x0,y0),M(x1,y0),M(x1,y1),M(x0,y1)]; if(q.some(e=>!(e[0]>-6&&e[0]<w+6&&e[1]>-6&&e[1]<h+6)))continue;
+        let ar=0; for(let k=0;k<4;k++)ar+=q[k][0]*q[(k+1)%4][1]-q[(k+1)%4][0]*q[k][1]; if(ar<0)q=[q[1],q[0],q[3],q[2]]; if(Math.abs(ar)/2<w*h*.03)continue; if(nx===9)q=[q[1],q[2],q[3],q[0]];
+        const dx=q[1][0]-q[0][0], dy=q[1][1]-q[0][1]; if(Math.abs(dx)>Math.abs(dy)?dx<0:dy<0)q=[q[2],q[3],q[0],q[1]]; // first corner top left, or top right for a board on its side
+        out.push({P:q,s:score(q)});}}
+  }
+  out.sort((p,q)=>q.s-p.s); const res=[]; for(const o of out){if(res.length>=3)break; if(!res.some(r=>r.o.P.every((e,i)=>Math.hypot(e[0]-o.P[i][0],e[1]-o.P[i][1])<8)))res.push({o,s:o.s,P:o.P.map(e=>[e[0]/f,e[1]/f])});}
+  return res;
+}
+// picture -> unit square, the way back of quadMap
+function quadInv(p){const M=quadMap(p), a=M(0,0), b=M(1,0), c=M(0,1), d=M(1,1); // solve the 3x3 from quadMap's own four points
+  const [x0,y0]=a,[x1,y1]=b,[x2,y2]=d,[x3,y3]=c, dx1=x1-x2,dx2=x3-x2,sx=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,sy=y0-y1+y2-y3,D=dx1*dy2-dx2*dy1,g=(sx*dy2-dx2*sy)/D,h=(dx1*sy-sx*dy1)/D;
+  const A=x1-x0+g*x1,B=x3-x0+h*x3,C=x0,E=y1-y0+g*y1,F=y3-y0+h*y3,G=y0;
+  const m=[F-G*h,C*h-B,B*G-C*F,G*g-E,A-C*g,C*E-A*G,E*h-F*g,B*g-A*h,A*F-B*E];
+  return (x,y)=>{const z=m[6]*x+m[7]*y+m[8]; return [(m[0]*x+m[1]*y+m[2])/z,(m[3]*x+m[4]*y+m[5])/z];};}
+// a quick look at how well a grid lies on dark lines (slightly widened)
+function gridScore(L,w,h){
+  const m=new Float32Array(w*h); // direction-free: darker than what lies on both sides, across, down or diagonal
+  for(let y=4;y<h-4;y++)for(let x=4;x<w-4;x++){const i=y*w+x; let b=0; for(const s of[1,w,w+1,w-1])for(const d of[2,3]){const r=Math.min(L[i-d*s],L[i+d*s])-L[i]; if(r>b)b=r;} m[i]=Math.min(1,Math.max(0,b-3)/14);}
+  const S=[]; for(let r=0;r<10;r++)for(let c=0;c<8;c++)for(const q of[.3,.5,.7])S.push([c+q,r,1]);
+  for(let c=0;c<9;c++)for(let r=0;r<9;r++)if(r===4&&c>0&&c<8)S.push([c,4.35,-1.2],[c,4.65,-1.2]); else for(const q of[.3,.5,.7])S.push([c,r+q,1]);
+  for(let r=0;r<9;r++)for(let c=0;c<8;c++)S.push([c+.25,r+.5,-.5],[c+.75,r+.5,-.5],[c+.5,r+.25,-.5],[c+.5,r+.75,-.5]);
+  const n=S.reduce((t,s)=>t+Math.max(0,s[2]),0);
+  return P=>{const M=quadMap(P); let t=0; for(const [c,r,k] of S){const a=M(c/8,r/9), x=Math.round(a[0]), y=Math.round(a[1]); if(x<1||y<1||x>=w-1||y>=h-1){t-=.3;continue;} const i=y*w+x; t+=k*(k>0?Math.max(m[i],m[i-1],m[i+1],m[i-w],m[i+w]):m[i]);} return t/n;};
+}
+// The grid for a new picture: straight screenshots by autoGrid, tilted or sideways boards by trying from several places.
+function findGrid(){
+  const {W,H}=SC, A=autoGrid(), F=[[.05*W,.05*H],[.95*W,.05*H],[.95*W,.95*H],[.05*W,.95*H]], a=snapGrid([A]); if(a.now>=.6)return A;
+  const G=lineGrids().slice(0,2).map(g=>snapGrid([g.P],false,true)).sort((p,q)=>q.s-p.s)[0]; if(G&&G.s>=.5&&G.s>a.s-.03)return G.P;
+  const b=snapGrid([F],true), z=a.s>b.s?a:b; return z.s>=.6?snapGrid([z.P],false,true).P:A;}
+// Pieces on a photo of a real board: often as light as the board, a bit off the points and turned any way. What they all
+// have is the printed ring, so look for that around every point on a flattened picture of the board.
+function photoPieces(give){
+  const {W,H,D}=SC, M=quadMap(SC.P), U=48, X0=.8, w=Math.round((8+2*X0)*U), h=Math.round((9+2*X0)*U), I=[0,1,2].map(()=>new Float32Array(w*h)), L=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const [a,b]=M((x/U-X0)/8,(y/U-X0)/9), X=Math.max(0,Math.min(W-2,a)), Y=Math.max(0,Math.min(H-2,b)), xi=X|0, yi=Y|0, fx=X-xi, fy=Y-yi, i=y*w+x, q=(yi*W+xi)*4;
+    for(let k=0;k<3;k++)I[k][i]=(D[q+k]*(1-fx)+D[q+4+k]*fx)*(1-fy)+(D[q+W*4+k]*(1-fx)+D[q+W*4+4+k]*fx)*fy;}
+  // a dark or washed-out picture: stretch it to normal contrast
+  {const G=[]; for(let i=0;i<w*h;i+=37)G.push(I[1][i]*.65+I[2][i]*.35); G.sort((a,b)=>a-b); const lo=G[G.length*.02|0], hi=G[G.length*.98|0], g=Math.min(3,170/Math.max(20,hi-lo)); if(g>1.15)for(const c of I)for(let i=0;i<c.length;i++)c[i]*=g;}
+  // green + blue: red ink is as dark there as black ink
+  for(let i=0;i<w*h;i++)L[i]=(I[1][i]*.65+I[2][i]*.35);
+  const at=(x,y)=>{const X=Math.max(0,Math.min(w-2,x)), Y=Math.max(0,Math.min(h-2,y)), xi=X|0, yi=Y|0, fx=X-xi, fy=Y-yi, i=yi*w+xi; return (L[i]*(1-fx)+L[i+1]*fx)*(1-fy)+(L[i+w]*(1-fx)+L[i+w+1]*fx)*fy;};
+  const N=32, CS=[...Array(N)].map((_,a)=>[Math.cos((a+.5)/N*2*Math.PI),Math.sin((a+.5)/N*2*Math.PI)]);
+  const ringAt=(cx,cy,R)=>{let t=0; const g=.075*U; for(const [c,s] of CS){const m=at(cx+c*R,cy+s*R), i=at(cx+c*(R-g),cy+s*(R-g)), o=at(cx+c*(R+g),cy+s*(R+g)); t+=Math.max(-.3,Math.min(1,(Math.min(i,o)-m)/22));} return t/N;};
+  const all=[];
+  for(let r=0;r<10;r++)for(let c=0;c<9;c++){let b={s:-1}; const px=(c+X0)*U, py=(r+X0)*U;
+    for(let R=.24*U;R<=.47*U;R+=1)for(let dy=-.36*U;dy<=.36*U;dy+=2)for(let dx=-.36*U;dx<=.36*U;dx+=2){const s=ringAt(px+dx,py+dy,R)-.12*Math.hypot(dx,dy)/U; if(s>b.s)b={s,R,x:px+dx,y:py+dy};}
+    for(const st of[1,.5])for(let go=true;go;){go=false; for(const [a,e,g] of[[st,0,0],[-st,0,0],[0,st,0],[0,-st,0],[0,0,st],[0,0,-st]]){const s=ringAt(b.x+a,b.y+e,b.R+g)-.12*Math.hypot(b.x+a-px,b.y+e-py)/U; if(s>b.s+1e-6){b={s,R:b.R+g,x:b.x+a,y:b.y+e};go=true;}}}
+    all.push({r,c,...b});}
+  // how much of a square differs from the board next to it, and how much of a round edge there is
+  const cover=z=>{const px=(z.c+X0)*U, py=(z.r+X0)*U, near=[0,1,2].map(()=>[]), md=a=>a.sort((x,y)=>x-y)[a.length>>1], px3=(x,y)=>{const i=Math.max(0,Math.min(h-1,Math.round(y)))*w+Math.max(0,Math.min(w-1,Math.round(x))); return [I[0][i],I[1][i],I[2][i]];};
+    for(const [u,v] of[[.5,.5],[-.5,.5],[.5,-.5],[-.5,-.5]]){if(z.c+u<0||z.c+u>8||z.r+v<0||z.r+v>9)continue; for(let a=-4;a<=4;a+=2)for(let b=-4;b<=4;b+=2)px3(px+u*U+a,py+v*U+b).forEach((e,k)=>near[k].push(e));}
+    const bg=near.map(md), dif=p=>Math.hypot(p[0]-bg[0],p[1]-bg[1],p[2]-bg[2]); let n=0,o=0; for(let y=-.3*U;y<=.3*U;y+=1.5)for(let x=-.3*U;x<=.3*U;x+=1.5){if(x*x+y*y>.09*U*U)continue; n++; if(dif(px3(px+x,py+y))>40)o++;}
+    let e=0; for(const [c,s] of CS){let g=0; for(let q=.3;q<=.56;q+=.02){const a=px3(px+c*(q-.03)*U,py+s*(q-.03)*U), b=px3(px+c*(q+.03)*U,py+s*(q+.03)*U); g=Math.max(g,Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]));} if(g>45)e++;}
+    z.g={off:o/n,edge:e/N};};
+  // all rings are the same size and lean the same way (the pieces have height): look again with that in mind
+  const med=a=>{a=a.slice().sort((x,y)=>x-y); return a[a.length>>1]||0;}, top=all.filter(z=>z.s>.6); let g=top.length>3?top:all.filter(z=>z.s>.5), far=false, pick=null;
+  if(give){ // pieces lying face down may have no ring or another one: go by the squares where only an open piece can be
+    all.forEach(cover); const free=all.filter(z=>!SLOT.r[z.r*9+z.c]&&!SLOT.b[z.r*9+z.c]||z.c===4&&(z.r===0||z.r===9)), A=free.filter(z=>z.s>.36&&z.g.off>.6&&z.g.edge>.85), P=[0,1].map(p=>free.filter(z=>z.c>2&&z.c<6&&(p?z.r>6:z.r<3)).map(z=>[z.s+z.g.off*.5+(z.r%9||z.c!==4?0:.2),z]).sort((a,b)=>b[0]-a[0])[0][1]);
+    far=P.every(z=>z.g.off>.9)||A.length>0&&med(A.map(z=>z.g.off))>.9&&free.filter(z=>z.s>.42&&z.g.off<.4&&z.g.edge>.9).length<=A.length*.5; if(free.filter(z=>z.s>.55&&z.g.off<.6).length>1)far=false; // far: the pieces have another colour than the board
+    const cl=free.filter(z=>z.s>.6), N=far?A:cl.length>2?cl:free.filter(z=>z.s>.45&&z.g.edge>.5); g=N.concat(P.filter(z=>N.length<3&&!N.includes(z)));
+    // the few sizes at which their rings fit well together; the one at which the characters read best is taken
+    const C=[]; for(let R=.28*U;R<=.485*U;R+=.75){const o=g.map(z=>{const px=(z.c+X0)*U, py=(z.r+X0)*U; let b={r:z.r,c:z.c,R,s:-1}; for(let dy=-.24*U;dy<=.24*U;dy+=1.5)for(let dx=-.24*U;dx<=.24*U;dx+=1.5){const s=ringAt(px+dx,py+dy,R)-.12*Math.hypot(dx,dy)/U; if(s>b.s)Object.assign(b,{s,x:px+dx,y:py+dy});} return b;}); C.push({o,t:o.reduce((t,z)=>t+z.s,0)});}
+    pick=C.filter((c,i)=>!(C[i-1]&&C[i-1].t>c.t)&&!(C[i+1]&&C[i+1].t>=c.t)).sort((a,b)=>b.t-a.t).filter((c,i,a)=>i<4&&(far||c.t>a[0].t*.88)).map(c=>c.o);}
+  else if(g.length<4)return {found:[]};
+  const finish=g=>{const R=med(g.map(z=>z.R)), sx=med(g.map(z=>z.x-(z.c+X0)*U)), sy=med(g.map(z=>z.y-(z.r+X0)*U)), found=[];
+  for(const z of all){const px=(z.c+X0)*U+sx, py=(z.r+X0)*U+sy; let b={s:-1};
+    for(let q=R-1.5;q<=R+1.6;q+=.75)for(let dy=-.2*U;dy<=.2*U;dy++)for(let dx=-.2*U;dx<=.2*U;dx++){const s=ringAt(px+dx,py+dy,q)-.25*Math.hypot(dx,dy)/U; if(s>b.s)b={s,R:q,x:px+dx,y:py+dy};}
+    const disc=b=>{ // ink inside the ring and its colour, colour of the piece itself
+    const G=36, k=b.R*.86, v=new Float32Array(G*G).fill(-1), vs=[];
+    for(let j=0;j<G;j++)for(let i=0;i<G;i++){const x=(i+.5)/G*2-1, y=(j+.5)/G*2-1; if(x*x+y*y>1)continue; vs.push(v[j*G+i]=at(b.x+x*k,b.y+y*k));}
+    vs.sort((x,y)=>x-y); const hi=vs[Math.floor(vs.length*.8)], lo=vs[Math.floor(vs.length*.04)], th=(hi+lo)/2; let ink=0, red=0, n=0;
+    for(let j=0;j<G;j++)for(let i=0;i<G;i++){const x=(i+.5)/G*2-1, y=(j+.5)/G*2-1; if(x*x+y*y>1||v[j*G+i]>th)continue; ink++; const q=Math.round(b.y+y*k)*w+Math.round(b.x+x*k); red+=I[0][q]-I[1][q]; n++;}
+    const body=[0,0,0]; let bn=0; for(let j=0;j<G;j++)for(let i=0;i<G;i++)if(v[j*G+i]>=hi-(hi-lo)*.15){const x=(i+.5)/G*2-1, y=(j+.5)/G*2-1, q=Math.round(b.y+y*k)*w+Math.round(b.x+x*k); for(let e=0;e<3;e++)body[e]+=I[e][q]; bn++;}
+    return {r:z.r,c:z.c,...b,body:body.map(e=>e/(bn||1)),ink:ink/vs.length,con:hi-lo,red:n?red/n:0,G,th,hi,lo,k,dx:b.x/U-X0-z.c,dy:b.y/U-X0-z.r};}; const f=disc(b); f.plain=()=>disc({s:b.s,R,x:px,y:py}); f.g=z.g; found.push(f);}
+  return {found,w,h,U,X0,I,L,at,R,sx,sy,far,g};}; return pick?pick.map(finish).map(q=>[give(q),q]).sort((a,b)=>b[0]-a[0])[0][1]:finish(g);
+}
+// Characters on a photo: grey discs compared at every turn, with the shapes this side uses, and with the pieces the
+// player has corrected before (the same set of pieces looks the same next time).
+const PN=26, PMASK=[...Array(PN*PN).keys()].filter(i=>{const x=(i%PN+.5)/PN*2-1, y=(Math.floor(i/PN)+.5)/PN*2-1; return x*x+y*y<.95;});
+let PTPL=null, PLEARN=null;
+function discBlur(o,k){for(let it=0;it<k;it++){const t=o.slice(); for(let y=0;y<PN;y++)for(let x=0;x<PN;x++){let s=0,c=0; for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)if(x+a>=0&&x+a<PN&&y+b>=0&&y+b<PN){s+=t[(y+b)*PN+x+a]; c++;} o[y*PN+x]=s/c;}} return o;}
+function discNorm(o){const v=Float32Array.from(PMASK,i=>o[i]); let m=0,s=0; for(const z of v)m+=z; m/=v.length; for(let i=0;i<v.length;i++){v[i]-=m; s+=v[i]*v[i];} s=Math.sqrt(s)||1; for(let i=0;i<v.length;i++)v[i]/=s; return v;}
+function photoTpl(){
+  PTPL={r:[],b:[]}; const N=PN*4, cv=document.createElement('canvas'); cv.width=cv.height=N; const x=cv.getContext('2d',{willReadFrequently:true}), seen=new Set();
+  const CH={r:{k:'帥帅',a:'仕',e:'相',h:'傌馬',r:'俥車',c:'炮砲',p:'兵'},b:{k:'將将',a:'士',e:'象',h:'馬',r:'車',c:'砲炮包',p:'卒'}};
+  for(const col of['r','b'])for(const [t,chs] of Object.entries(CH[col]))for(const ch of chs)for(const f of['"Noto Serif TC"','KaiTi','"Kaiti SC"','"Noto Sans CJK SC"','"Noto Serif CJK SC"','serif'])for(const sz of[1.05,1.2,1.35])for(const w of[400,900]){
+    x.fillStyle='#fff'; x.fillRect(0,0,N,N); x.fillStyle='#000'; x.font=`${w} ${sz*PN*2}px ${f}`; x.textAlign='center'; x.textBaseline='alphabetic'; const m=x.measureText(ch);
+    x.fillText(ch,N/2+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,N/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+    const d=x.getImageData(0,0,N,N).data, o=new Float32Array(PN*PN); for(let Y=0;Y<N;Y++)for(let X=0;X<N;X++)o[(Y>>2)*PN+(X>>2)]+=(255-d[(Y*N+X)*4])/4080;
+    const key=col+t+Array.from(o,z=>Math.round(z*4)).join(''); if(seen.has(key))continue; seen.add(key); PTPL[col].push({t,v:discNorm(discBlur(o,1))});}
+  // the clerical characters (20x20, filling their box), laid into the disc at a few sizes
+  for(const e of SCAN_TPL.split(';'))if(e)for(const sz of[1.05,1.2,1.35]){const g=Array.from(e.slice(1),ch=>(+ch)/9), o=new Float32Array(PN*PN), k=20/(sz*PN/2);
+    for(let y=0;y<PN;y++)for(let x=0;x<PN;x++){const u=(x+.5-PN/2)*k+9.5, v=(y+.5-PN/2)*k+9.5, i=Math.floor(u), j=Math.floor(v), a=u-i, b=v-j, p=(q,w)=>q>=0&&w>=0&&q<20&&w<20?g[w*20+q]:0; o[y*PN+x]=(p(i,j)*(1-a)+p(i+1,j)*a)*(1-b)+(p(i,j+1)*(1-a)+p(i+1,j+1)*a)*b;}
+    const v=discNorm(o); for(const col of['r','b'])PTPL[col].push({t:e[0],v});}
+}
+function photoLearn(){if(PLEARN)return; PLEARN=[]; try{for(const [c,t,str] of JSON.parse(localStorage.getItem('ctu-scan-photo')||'[]'))PLEARN.push({c,t,raw:str,v:discNorm(discBlur(Float32Array.from(str,z=>+z/9),1))});}catch(e){}}
+function photoDisc(q,f,a,ox,oy){const n=PN, o=new Float32Array(n*n), c=Math.cos(a), s=Math.sin(a); for(let j=0;j<n;j++)for(let i=0;i<n;i++){const X=(i+.5)/n*2-1+ox, Y=(j+.5)/n*2-1+oy; if(X*X+Y*Y>1.1)continue; o[j*n+i]=Math.max(0,Math.min(1,(f.hi-q.at(f.x+(X*c-Y*s)*f.k,f.y+(X*s+Y*c)*f.k))/(f.hi-f.lo)));} return o;}
+// give: also hand back pieces lying face down (they can only be on the squares they started from)
+function photoRead(give){
+  if(!PTPL)photoTpl(); photoLearn();
+  // how well the surely open pieces read when cut out like this
+  const judge=q=>{let t=0; for(const z of q.g){const f=q.found.find(f=>f.r===z.r&&f.c===z.c); let b=0; for(let a=0;a<36;a++){const v=discNorm(photoDisc(q,f,a*Math.PI/18,0,0)); for(const Z of PTPL[f.red>20?'r':'b']){let d=0; for(let i=0;i<v.length;i++)d+=v[i]*Z.v[i]; if(d>b)b=d;}} t+=b;} return t;};
+  const q=photoPieces(give&&judge), F=q.found.filter(f=>f.s>=.36), md=a=>a.sort((a,b)=>a-b)[a.length>>1]||0, mc=md(F.map(f=>f.con)); let out=F.filter(f=>f.con>=mc*.6&&f.ink>.1);
+  // where the pieces have another colour than the board, that colour decides: a halo or a mark can spoil the ring
+  const S=q.found.filter(f=>f.s>=.45), E=q.found.filter(f=>f.s<.28), mean=a=>[0,1,2].map(e=>md(a.map(f=>f.body[e]))), df=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  if(S.length>=4&&E.length>=4){const p=mean(S), e=mean(E), D=df(p,e); if(D>70)out=q.found.map(f=>f.s>=.42?f:f.plain()).filter(f=>df(f.body,p)<D*.45&&f.con>=mc*.5&&f.ink>.08);}
+  const back=[], slot=f=>{const t=SLOT.r[f.r*9+f.c]||SLOT.b[f.r*9+f.c]; return !!t&&t!=='k';};
+  if(give){ // everything that lies on the board: a ring, or a round spot unlike the board; then what is face down
+    const occ=q.found.filter(f=>f.g.off>.92&&f.g.edge>.93||!q.far&&(slot(f)?f.g.edge>.87:f.g.off>.7&&f.g.edge>.7)||f.s>=(slot(f)?.42:.36)&&(!q.far||f.g.off>.6)&&(slot(f)||f.con>45));
+    for(const p of[0,1])if(!occ.some(f=>f.c>2&&f.c<6&&(p?f.r>6:f.r<3)&&!slot(f))){const k=q.found.filter(f=>f.c>2&&f.c<6&&(p?f.r>6:f.r<3)&&!slot(f)).map(f=>[f.s+f.g.off*.5+(f.r%9||f.c!==4?0:.2),f]).sort((a,b)=>b[0]-a[0])[0][1]; occ.push(k);} // both kings are always there, face up
+    occ.forEach((f,i)=>{if(f.s<.36)occ[i]=Object.assign(f.plain(),{s:f.s,g:f.g});});
+    const up=occ.filter(f=>!slot(f)&&f.ink>.08&&f.ink<.45), rc=md(up.map(f=>f.con)), ri=[0,1,2].map(e=>md(up.map(f=>f.body[e])));
+    // no character: blank, nearly all ink, or a piece of another colour than those that are surely face up
+    for(const f of occ){f.why=!slot(f)?'':f.con<rc*.5?'trơn':f.ink>.42||f.ink<.07?'mực':up.length>1&&Math.hypot(...ri.map((e,k)=>e-f.body[k]))>75?'màu':''; if(f.why)back.push(f);}
+    out=occ.filter(f=>!f.why);}
+  if(!PTPL)photoTpl(); photoLearn();
+  const look=(f,a,ox,oy)=>{const A=f.ang[a]||(f.ang[a]={}), v=discNorm(photoDisc(q,f,a*Math.PI/18,ox,oy)); // pieces mostly face the player they belong to
+    for(const Z of f.T){let d=0; for(let i=0;i<v.length;i++)d+=v[i]*Z.v[i]; if(!(f.sc[Z.t]>=d))f.sc[Z.t]=d; if(!(A[Z.t]>=d))A[Z.t]=d;
+      for(const k of[0,1]){const e=Z.own?d:d-.05*(1-Math.cos(a*Math.PI/18-((f.col==='r')===(k===0)?0:Math.PI))); if(!(f.turned[k][Z.t]>=e))f.turned[k][Z.t]=e;}}};
+  for(const f of out){f.col=f.red>20?'r':'b'; f.sc={}; f.turned=[{},{}]; f.ang=[]; f.raw=Array.from(photoDisc(q,f,0,0,0),z=>Math.round(z*9)).join(''); const T=PTPL[f.col].concat(PLEARN.filter(z=>z.c===f.col).map(z=>({t:z.t,v:z.v,own:1})));
+    f.T=T; for(let a=0;a<36;a++)look(f,a,0,0);}
+  // a board on a screen: every piece stands the same way up. If one turn suits them all, read them at that turn only.
+  const top=o=>Math.max(...Object.values(o)), near=a=>[a,(a+1)%36,(a+35)%36], OFF=[[.1,0],[-.1,0],[0,.1],[0,-.1]], ref=give?out.filter(f=>!slot(f)):out, best=ref.reduce((t,f)=>t+top(f.sc),0);
+  let ba=0, bt=-1; for(let a=0;a<36;a++){const t=ref.reduce((t,f)=>t+Math.max(...near(a).map(z=>top(f.ang[z]))),0); if(t>bt){bt=t; ba=a;}}
+  if(ref.length>(give?1:5)&&bt>best*.965)for(const f of out){f.sc={}; for(const a of near(ba)){for(const [x,y] of OFF)look(f,a,x,y); for(const [t,d] of Object.entries(f.ang[a]))if(!(f.sc[t]>=d))f.sc[t]=d;} f.turned=[{...f.sc},{...f.sc}]; f.sure=true;}
+  else for(const f of out)for(const a of f.ang.map((z,a)=>[top(z),a]).sort((p,q)=>q[0]-p[0]).slice(0,12))for(const [x,y] of OFF)look(f,a[1],x,y);
+  if(give){ // a pattern on the back: unlike every character, or the same picture again and again
+    const bst=f=>top(f.turned[0])>top(f.turned[1])?top(f.turned[0]):top(f.turned[1]), rt=md(ref.map(bst)), dv=f=>f.dv||(f.dv=discNorm(discBlur(photoDisc(q,f,0,0,0),2))), sim=(a,b)=>{let d=0; const x=dv(a), y=dv(b); for(let i=0;i<x.length;i++)d+=x[i]*y[i]; return d;};
+    for(const f of out)if(slot(f)){const t=bst(f), n=out.concat(back).filter(g=>g!==f&&slot(g)&&sim(f,g)>.8).length, S=f.turned[+(top(f.turned[1])>top(f.turned[0]))]; f.n=n; if(t<rt*(n?.68:.4)||n>1&&(t<rt*.75||S.p<t-.06&&(n>3||t<rt*.98))||n>4)f.why='mẫu';}
+    for(const f of out)if(slot(f)&&!f.why&&out.concat(back).filter(g=>g.why&&sim(f,g)>.7).length>1&&bst(f)<rt*.95)f.why='mẫu';
+    for(const f of out)if(!slot(f)&&!(f.c>2&&f.c<6)&&bst(f)<rt*(f.s<.42?.55:.42))f.why='-'; // a shadow or a mark, not a piece
+    back.push(...out.filter(f=>f.why&&f.why!=='-')); out=out.filter(f=>!f.why); return {out,back,found:q.found,rt};}
+  return out;
+}
 function scanSize(){
   const cv=$('scanCv'), maxW=cv.parentElement.clientWidth||320, maxH=Math.min(innerHeight*.6,720), k=Math.min(maxW/SC.W,maxH/SC.H,2);
   const w=Math.round(SC.W*k), h=Math.round(SC.H*k), dpr=devicePixelRatio||1;
@@ -1671,7 +1878,7 @@ function scanDraw(){
   x.setTransform(1,0,0,1,0,0); x.drawImage(SC.src,0,0,cv.width,cv.height); x.setTransform(k,0,0,k,0,0);
   x.lineWidth=2.5/SC.k; x.strokeStyle='rgba(20,190,110,.95)';
   for(let r=0;r<10;r++)line(M(0,r/9),M(1,r/9));
-  for(let c=0;c<9;c++)line(M(c/8,0),M(c/8,1));
+  for(let c=0;c<9;c++)if(c%8)line(M(c/8,0),M(c/8,4/9)),line(M(c/8,5/9),M(c/8,1)); else line(M(c/8,0),M(c/8,1)); // the river shows which way the grid lies
   x.lineWidth=2/SC.k;
   SC.P.forEach(p=>{x.beginPath(); x.arc(p[0],p[1],12/SC.k,0,7); x.fillStyle='rgba(240,180,30,.55)'; x.fill(); x.strokeStyle='#000'; x.stroke();
     x.beginPath(); x.arc(p[0],p[1],2.5/SC.k,0,7); x.fillStyle='#000'; x.fill();});
@@ -1679,7 +1886,7 @@ function scanDraw(){
 function scanPt(e){const b=$('scanCv').getBoundingClientRect(); return [(e.clientX-b.left)/SC.k,(e.clientY-b.top)/SC.k];}
 function inQuad(p,q){let s=0; for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4], cr=(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]); if(cr<0)s--; else s++;} return Math.abs(s)===4;}
 $('scanCv').addEventListener('pointerdown',e=>{
-  const p=scanPt(e); let bi=-1,bd=34/SC.k;
+  if($('scanOk').disabled)return; const p=scanPt(e); let bi=-1,bd=34/SC.k;
   SC.P.forEach((q,i)=>{const dd=Math.hypot(q[0]-p[0],q[1]-p[1]); if(dd<bd){bd=dd; bi=i;}});
   if(bi<0&&!inQuad(p,SC.P))return;
   SC.drag={i:bi,p,P:SC.P.map(q=>q.slice())}; $('scanCv').setPointerCapture(e.pointerId); e.preventDefault();
@@ -1688,17 +1895,23 @@ $('scanCv').addEventListener('pointermove',e=>{
   const g=SC.drag; if(!g)return; const p=scanPt(e), dx=p[0]-g.p[0], dy=p[1]-g.p[1];
   SC.P=g.P.map((q,i)=>g.i<0||g.i===i?[q[0]+dx,q[1]+dy]:q); scanDraw();
 });
-for(const ev of['pointerup','pointercancel'])$('scanCv').addEventListener(ev,()=>{SC.drag=null;});
+for(const ev of['pointerup','pointercancel'])$('scanCv').addEventListener(ev,()=>{const g=SC.drag; SC.drag=null; if(!g||ev!=='pointerup')return;
+  const z=snapGrid([SC.P]); if(z.s>=.6&&z.s>z.now+.08){SC.P=snapGrid([z.P],false,true).P; scanDraw();}}); // rough corners are pulled onto the lines; a grid that already fits stays put
 
 const TCH={k:'帥帅將将',a:'仕士',e:'相象',h:'傌馬马',r:'俥車车',c:'炮砲包',p:'兵卒'};
 let TPL=null, LEARN=null;
+// Clerical-script characters (Tiantian Xiangqi and others), which no device font looks like: piece, then the 20x20 picture as digits 0-9.
+const SCAN_TPL='r0000111123332111111101112223344433222222122334445666544444443334455667876655555433345556788766555444334566667888766655432346666678887666655423577767788877667765235777778898877787653467777889988888886545677777788877788765445666556787655676553455555567875555665544555555678765566666666555556787655667776665433357764334567755432212466532223455222110013564200112221100000135531000001100000001355310000000;a0000000111100000000000000001221100000000000000123432100000000011122455532221111122234456776544443333445566778876666665567777667788765667777677765556776434566665665432357653223344333322112466421011221111100024664210000000000001256753211100000011224677654332110012234567888776543210345667778887777652104567776666666776521034566543333334554210223332211111122221001111110000000011100000000000000000000000;e0000001234443332210011111223444444432100223333455556666532105556666666667775432267777777777788765444666777777788887766654556787778888777765533467777788776676543224567778876555664212234556677754345542133345566667644455310444455544677644432105555665445777644321055566654456766543221555666543456555554435556654334554345666645554333455532246777334432234554211245661222111344431001234411110112343210001233;k0000110000011111110000111110111223332210111232212334555543113223443345666666542143345544567777665421555565445777765543116666664466766544321066677655666554333211556666556665444443324556655566555556655545565555555566677666555654455555556666555555444444443345543244444333443322344311444432223332223432103334321123333344320022233211234445553100112221112344455421000011110012233332100000011000111122111000;p0000000011000000000000000001221100000000011111134432111110002222223456543222211133445555666554333211345677655556665432112346787544567764311012467775445667642100124566665566665421001245556677665554322223455667887666555444445555667776666676666665544577654566777655543234665323445555333211135642111223221111001356420001111100000013553100000000000000124431000000000000000122210000000000000001121000000000;h5668888888988888888866788877889887777777778887667888766666556789887778887666655467899877788876666543678999877888655554326789887778875444432188887777788653333221988766667876544444339987666677766555556698866555566666555678876654333334554445785554432222234543357833333222211245533567112332222111355445660123322222123444555500122112333344455544000111123556666665320000001235788887642100000011357999986410;r0001111122221111100011122222344321122111233433345654323333224455555677754345543345666666787543455533346766677875434565432457766778754345654213567666787644467643135666567776545676432356655567764456764334565444677543456532456554445775333454325665544567764445554477776655677655566666777666556776556666666655543457754345555533322222466422222222111110013553100111110000000123321000000000000001222210000000;h7777777777777777777767787777778877777666557877666788766666553468876677887666665423688776778876666543236888767777655554322368876667765444332123688766676543333221347887666776544443334578887777766556666656788777776666677788666666677654556667885544444554334565557854323333432245544567332222223222344445662111222222223444555511111111233445556654000000012356666765320000000013567787652100000000124678876421;p0000000011121110000001111111223332211100123333334556554322111245665556777655432112467766677776654321113577666777766543210124676667777655421000136665567776543210001356544566654332111124665445666443333233467765456665555555556677655555666677775566666543334556677644445554321234445544334455542112345443222345654321124666431123565432101246765310234442110001345542101122210000001232210001111000000001111000;a0000000000000000000000111100000011000000122332100001221000003456542100123321000066776521001355321111888864211235665333338887643334578876556667776555667888887778457755566677888777773566544555577765555534665322234676532222346642111246764211113466421123578754221134665333467888765433346654567788888876553466555677766777776623454445554444555555123322222222222222221111111111000011111100000000000000000000;e0000000000000000000000011110000111111111112233211122222222222345554323445444455555677764445666555667777887644466665556776677765323566655567845567642235666556678445776532356665567894567776433566555678966677664445676556789655554433356765567894333322123566544578921111111135665445689100000002467654457890000000124666555678800000001244554455667000000011222222233440000000011111111111200000000000000000000;k0001110000000000000000112211000001110000123444322111223221113456655432234555433356666655445567776655677655555467888877766776655545678887776667776665445677766655677766654455566655556776665443444565555567766665443345655555776656665433356555667765567765433565557887655566654335655678887655555532356555787776544333223565456755543222211124543345222211100001234322221110000000001222101100000000000011110000;c0001111000011000000000012211011121100000001233322223332112221123454433455433333343335554556665444455654444445677764444557654432346777654455565544222467766544455444443224677654445542344544456775443454423566555677765444433456665555666555443216665433446665555421176542112356655554211553210013566566543333221000124565666655511000000133445566666000000001112234566550000000000001122333300000000000000112222;c0001100001111000000000111100012210000000001222111244311111110123432234554212222201244444456654334444012454456777543345440124443467766544454301244334566665444432013443235666654433211235544456665543321023566554556654433210556655444555544321006654333445555543211165432123555555432222332110124566665433441110001234556655555500000001223345566655000000001111234454330000000000001122322100000000000000111111';
+
 // Characters the player confirmed after a scan (Done in setup), so the next picture from the same app matches exactly.
 function loadLearn(){LEARN=[]; try{for(const [t,str] of JSON.parse(localStorage.getItem('ctu-scan-tpl')||'[]'))LEARN.push({t,raw:str,v:desc(Array.from(str,ch=>(+ch)/9))});}catch(e){}}
 function scanLearn(){
   const L=SC.last; SC.last=null; if(!L)return; if(!LEARN)loadLearn();
-  for(const it of L){const p=SU.B[it.i]; if(!p||p.hid)continue; const d=desc(it.v);
+  photoLearn(); let ph=false;
+  for(const it of L){const p=SU.B[it.i]; if(!p||p.hid)continue; if(it.raw){if(p.c!==it.c)continue; ph=true; PLEARN.push({c:p.c,t:p.t,raw:it.raw,v:discNorm(discBlur(Float32Array.from(it.raw,z=>+z/9),1))}); continue;} const d=desc(it.v);
     if(LEARN.some(T=>T.t===p.t&&corr(d,T.v)>.97))continue;
     LEARN.push({t:p.t,raw:Array.from(it.v,z=>Math.round(z*9)).join(''),v:d});}
+  if(ph){if(PLEARN.length>120)PLEARN.splice(0,PLEARN.length-120); try{localStorage.setItem('ctu-scan-photo',JSON.stringify(PLEARN.map(T=>[T.c,T.t,T.raw])));}catch(e){} return;}
   if(LEARN.length>240)LEARN.splice(0,LEARN.length-240);
   try{localStorage.setItem('ctu-scan-tpl',JSON.stringify(LEARN.map(T=>[T.t,T.raw])));}catch(e){}
 }
@@ -1738,7 +1951,7 @@ function makeTpl(){
       const v=normMask(m,n); if(!v)continue; const key=Array.from(v,z=>Math.round(z*4)).join(''); if(seen.has(key))continue; seen.add(key); TPL.push({t,v:desc(v)});}
 }
 function scanRecognize(bottom){
-  if(!TPL)makeTpl(); if(!LEARN)loadLearn(); const ALL=TPL.concat(LEARN);
+  if(!TPL){makeTpl(); for(const e of SCAN_TPL.split(';'))if(e)TPL.push({t:e[0],v:desc(Array.from(e.slice(1),ch=>(+ch)/9))});} if(!LEARN)loadLearn(); const ALL=TPL.concat(LEARN);
   const {W,H,D}=SC, M=quadMap(SC.P);
   const S=(c,r,du,dv)=>{const [x,y]=M((c+du)/8,(r+dv)/9), X=Math.round(x), Y=Math.round(y); if(X<0||Y<0||X>=W||Y>=H)return null; const i=(Y*W+X)*4; return [D[i],D[i+1],D[i+2]];};
   const lum=p=>.3*p[0]+.59*p[1]+.11*p[2], isRed=p=>p[0]>p[1]+45&&p[0]>p[2]+35&&p[0]>p[1]*1.35;
@@ -1791,6 +2004,8 @@ function scanRecognize(bottom){
     const v=normMask(m,G), sc={}; if(v){let rv=v; for(let q=0;q<4;q++){const d=desc(rv); for(const T of ALL){const s=corr(d,T.v); if(!(sc[T.t]>=s))sc[T.t]=s;} rv=rot90(rv);}}
     f.sc=sc; f.v=v;
   }
+  let photoTried=false; const [a,b,c,d]=SC.P, tilt=Math.max(Math.abs(a[1]-b[1]),Math.abs(c[1]-d[1]),Math.abs(a[0]-d[0]),Math.abs(b[0]-c[0]))/Math.hypot(b[0]-a[0],b[1]-a[1])>.015; // not a straight screenshot
+    if(found.length<4){photoTried=true; const p=photoBoard(bottom); if(p)return p;}
   // orientation: which way round puts more pieces on their own side's starting squares
   const idx=(f,fl)=>fl?(9-f.r)*9+(8-f.c):f.r*9+f.c;
   const kingish={}; for(const col of['r','b'])kingish[col]=found.filter(f=>f.col===col&&f.sc).sort((a,b)=>(b.sc.k||0)-(a.sc.k||0))[0];
@@ -1816,6 +2031,7 @@ function scanRecognize(bottom){
       const hid=f.slot&&(f.plain||backs?f.plain||backs.some(g=>fd(f,g)<DT*1.2):Math.max(0,...Object.values(f.sc))<.45);
       if(hid)B[f.i]={id:uid++,c:col,t:SLOT[col][f.i],o:SLOT[col][f.i],hid:true}; else up.push(f);}
   }
+  if(up.length&&!photoTried){const m=up.map(f=>Math.max(0,...Object.values(f.sc))).sort((a,b)=>a-b)[up.length>>1], p=m<(tilt?.93:.72)&&photoBoard(bottom); if(p)return p;} // hardly a character it knows: a photo after all
   // face-up pieces: best character, keeping to how many of each a side has and kings in their palace
   const LIM={k:1,a:2,e:2,h:2,r:2,c:2,p:5}, used={r:{},b:{}}, opts=[];
   for(const f of up)for(const [t,s] of Object.entries(f.sc)){if(t==='k'&&!inPal(f.col,Math.floor(f.i/9),f.i%9))continue; opts.push({f,t,s});}
@@ -1827,15 +2043,38 @@ function scanRecognize(bottom){
   for(const col of['r','b'])if(!B.some(p=>p&&p.c===col&&p.t==='k'&&!p.hid)&&!B[kingStart(col)])B[kingStart(col)]={id:uid++,c:col,t:'k',o:'k',hid:false};
   return {B,flip:fl,n:found.length,last:found.filter(f=>f.v).map(f=>({i:f.i,v:f.v}))};
 }
+// A photo of a board: open pieces read as in photoRead, pieces lying face down told apart from them.
+function photoBoard(bottom){
+  const {out,back}=photoRead(true); if(out.length+back.length<4)return null;
+  const ix=(f,fl)=>fl?(9-f.r)*9+(8-f.c):f.r*9+f.c, pal=(f,fl)=>{const i=ix(f,fl); return inPal(f.col,Math.floor(i/9),i%9);}, kg=f=>Math.max(f.turned[0].k||0,f.turned[1].k||0);
+  // which way round: each king in its own palace, more pieces on their own side
+  const score=fl=>['r','b'].reduce((s,col)=>{const m=out.filter(f=>f.col===col), k=m.filter(f=>pal(f,fl)).map(kg); return s+(k.length?4+4*Math.max(...k):0);},0);
+  const fl=bottom==='r'?false:bottom==='b'?true:score(true)>score(false), B=new Array(90).fill(null), LIM={k:1,a:2,e:2,h:2,r:2,c:2,p:5};
+  for(const f of back){const i=ix(f,fl), c=SLOT.r[i]?'r':'b'; f.i=i; B[i]={id:uid++,c,t:SLOT[c][i],o:SLOT[c][i],hid:true};}
+  // share out the open pieces at once, best total first; there is always a king, in its palace
+  for(const col of['r','b']){const P=out.filter(f=>f.col===col), T=Object.entries(LIM).flatMap(([t,n])=>Array(n).fill(t)); P.forEach(f=>{f.i=ix(f,fl); f.sc=f.turned[fl?1:0];});
+    assign(P.map(f=>T.map(t=>t==='k'?pal(f,fl)?(f.sc.k||0)+1:-5:f.sc[t]||0)),T.length).forEach((k,i)=>{if(k>=0&&(T[k]!=='k'||pal(P[i],fl)))B[P[i].i]={id:uid++,c:col,t:T[k],o:T[k],hid:false};});
+    if(!B.some(p=>p&&p.c===col&&p.t==='k'&&!p.hid)&&!B[kingStart(col)])B[kingStart(col)]={id:uid++,c:col,t:'k',o:'k',hid:false};}
+  return {B,flip:fl,photo:true,n:out.length+back.length,last:out.map(f=>({i:f.i,raw:f.raw,c:f.col}))};
+}
+// best total: row i gets column out[i] (Hungarian method); rows beyond the number of columns get -1
+function assign(A,m){
+  const n=Math.max(A.length,m), c=(i,j)=>i<=A.length&&j<=m?-A[i-1][j-1]:0, u=Array(n+1).fill(0), v=Array(n+1).fill(0), p=Array(n+1).fill(0), way=Array(n+1).fill(0);
+  for(let i=1;i<=n;i++){p[0]=i; let j0=0; const min=Array(n+1).fill(Infinity), used=Array(n+1).fill(false);
+    do{used[j0]=true; const i0=p[j0]; let d=Infinity,j1=0; for(let j=1;j<=n;j++)if(!used[j]){const z=c(i0,j)-u[i0]-v[j]; if(z<min[j]){min[j]=z; way[j]=j0;} if(min[j]<d){d=min[j]; j1=j;}}
+      for(let j=0;j<=n;j++)if(used[j]){u[p[j]]+=d; v[j]-=d;} else min[j]-=d; j0=j1;}while(p[j0]);
+    do{const j1=way[j0]; p[j0]=p[j1]; j0=j1;}while(j0);}
+  const out=Array(A.length).fill(-1); for(let j=1;j<=m;j++)if(p[j]<=A.length)out[p[j]-1]=j-1; return out;}
 function closeScan(){$('scan').hidden=true; SC.drag=null;}
-$('scanOk').onclick=()=>{
+$('scanOk').onclick=()=>scanBusy('Đang nhận quân…',()=>{
   let res; try{res=scanRecognize($('scanBottom').value);}catch(e){console.error(e); flash('Nhận diện bị lỗi, thử ảnh khác'); renderStatus(); return;}
   const turn=$('scanTurn').value; closeScan();
   startSetup(); SC.last=res.last; SU.B=res.B; SU.turn=turn; $('suTurn').value=turn; flip=res.flip;
   render(true); flash(`Quét được ${res.n} quân. Sai chỗ nào sửa chỗ đó rồi bấm Xong, máy nhớ để lần sau nhận đúng hơn.`); renderStatus();
-};
+});
 $('scanCancel').onclick=closeScan; $('scanBg').onclick=closeScan;
-$('scanAuto').onclick=()=>{SC.P=autoGrid(); scanDraw();};
+$('scanAuto').onclick=()=>scanBusy('Đang dò lưới…',()=>{SC.P=findGrid(); scanDraw();});
+$('scanTurn90').onclick=()=>{const p=SC.P; SC.P=[p[1],p[2],p[3],p[0]]; scanDraw();};
 addEventListener('resize',()=>{if(!$('scan').hidden){scanSize(); scanDraw();}});
 /* ---------- capture: the screen (computer) or the live camera (phone), then pick the board ---------- */
 const SN={mode:null,stream:null,shot:null,sel:null,k:1,ox:0,oy:0};
